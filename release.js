@@ -91,7 +91,7 @@
   }
   function failMsg(e) {
     if (e.message === 'RELEASE_FORM_CHANGED') { call('clientError', { msg: 'Release e-form: form changed, field map needs updating', page: 'release' }).catch(function () {});
-      return 'Levy has a new version of this form that this page can\'t fill yet. Please download it from the paperwork page and upload a signed copy instead. (Tech support has been told.)'; }
+      return 'Levy has a new version of this form that this page can\'t fill yet. Uploading is turned back on: download the form from your paperwork page, sign it with your parent or guardian, and upload it there. (Tech support has been told.)'; }
     return e.message;
   }
   function preview(bytes) {

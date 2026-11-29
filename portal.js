@@ -683,7 +683,7 @@
     var levyBtn = !asAdmin && !d.limited && levyDue && (activeEntry() || {}).code ? '<a class="btn primary" href="?view=levy">Sign the Levy packet online</a>' : '';
     // Minor release missing, needing a fix or expiring soon: sign it online with a parent (same device or a link for them)
     var relDue = miss.some(function (m) { return /minor release/i.test(m); }) || docs.some(function (x) { return /minor release/i.test(x.label) && !x.pending && (x.fix || (x.days != null && x.days < 30)); });
-    var relBtn = !asAdmin && !d.limited && relDue && (activeEntry() || {}).code ? '<a class="btn' + (!levyBtn ? ' primary' : '') + '" href="?view=release">Sign the minor release online</a>' : '';
+    var relBtn = !asAdmin && !d.limited && relDue && d.relMode !== 'upload' && (activeEntry() || {}).code ? '<a class="btn' + (!levyBtn ? ' primary' : '') + '" href="?view=release">Sign the minor release online</a>' : '';
     out += '</ul>' + atcNote + levyBtn + relBtn + (!asAdmin && d.links.upload && bad ? '<a class="btn' + (!levyBtn && !relBtn ? ' primary' : '') + '" href="' + esc(toSite(d.links.upload)) + '">Upload paperwork</a>' : '') + '</div>';
     // Spots needing names
     (d.spots || []).forEach(function (s) {
@@ -1996,13 +1996,15 @@
           p.people.forEach(function (x) {
             o += '<div class="hrow"><span>' + esc(x.name) + (x.minor ? ' <span class="small muted">(minor)</span>' : '') +
               '<div class="small muted">' + (x.phone ? '<a href="' + telLink(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + esc(x.credit || 'credit on file') + (x.program ? ' · ' + esc(x.program) : '') +
-              (x.hand ? ' · handing off to ' + esc(x.hand) : '') + (x.by ? ' · by ' + esc(x.by) : '') + '</div></span>' +
+              (x.hand ? ' · handing off to ' + esc(x.hand) : '') + (x.by ? ' · by ' + esc(x.by) : '') + '</div>' +
+              (x.custom ? '<div class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</div>' : '') + '</span>' +
               (st.canceled || adminLevel() < 2 ? '' : '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm rop" data-op="move" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Move</button>' +
               '<button class="btn sm rop" data-op="hand" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Hand off</button>' +
+              (p.start ? '<button class="btn sm rop" data-op="time" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '" data-task="' + esc(p.task) + '">Time</button>' : '') +
               '<button class="btn sm rop" data-op="remove" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Remove</button></span>') + '</div>';
           });
           if (p.wait.length) o += '<div class="small muted">Waitlist: ' + p.wait.map(esc).join(', ') + '</div>';
-          if (!st.canceled && adminLevel() >= 2) o += '<button class="btn sm rop" data-op="add" data-task="' + esc(p.task) + '" style="margin-top:4px">+ Add someone</button>';
+          if (!st.canceled && adminLevel() >= 2) o += '<button class="btn sm rop" data-op="add" data-task="' + esc(p.task) + '" style="margin-top:4px">' + (p.start !== undefined ? '+ Add people' : '+ Add someone') + '</button>';
         });
         o += '</div>';
       });
@@ -2016,13 +2018,41 @@
       on('.rop', 'click', function () { adminAct(this.getAttribute('data-op'), this.getAttribute('data-key'), this.getAttribute('data-name'), this.getAttribute('data-task')); });
     }).catch(adminFail);
   }
+  /** Custom time for one worker (Nov 29): a later start and/or an earlier end, inside the position time. */
+  function to24(t) { var m = String(t || '').match(/(\d{1,2}):(\d{2})\s*([AP])/i); if (!m) return ''; var h = +m[1] % 12 + (/p/i.test(m[3]) ? 12 : 0); return (h < 10 ? '0' : '') + h + ':' + m[2]; }
+  function adminTime(key, name, task) {
+    var box = document.getElementById('act'), p = null, x = null;
+    ROSTER.stands.forEach(function (st) { st.positions.forEach(function (q) { if (q.task === task) { p = q; q.people.forEach(function (y) { if (y.key === key) x = y; }); } }); });
+    if (!p || !x) return;
+    box.innerHTML = '<div style="border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:10px;margin-top:8px"><b>Custom time for ' + esc(name) + '</b>' +
+      '<p class="small muted" style="margin:4px 0">Position time ' + esc(p.time) + '. They can start later or leave earlier (approved ahead of time). Their stand sheet, time sheet and calendar use this time.</p>' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="small">Start <input type="time" id="tst" value="' + esc(to24(x.start)) + '" style="width:auto"></label>' +
+      '<label class="small">End <input type="time" id="ten" value="' + esc(to24(x.end)) + '" style="width:auto"></label></div>' +
+      '<input id="trsn" placeholder="Why (e.g. can\'t get there until 5:30, OK\'d by Nick). Logged.">' +
+      '<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn primary sm" id="tgo">Save time</button>' + (x.custom ? '<button class="btn sm" id="tclr">Back to ' + esc(p.time) + '</button>' : '') + '<button class="btn sm" id="tno">Cancel</button></div>' +
+      '<p class="err" id="tmsg"></p><p class="small muted">Stamped "Admin – ' + esc((adminSess() || {}).name || 'you') + '", logged, and emailed to ' + esc(name.split(' ')[0]) + '.</p></div>';
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var $ = function (id) { return document.getElementById(id); };
+    $('tno').onclick = function () { box.innerHTML = ''; };
+    var send = function (b, body) {
+      b.disabled = true; var t0 = b.textContent; b.textContent = 'Saving…'; $('tmsg').textContent = '';
+      call('adminHubDo', adminReq(Object.assign({ op: 'time', key: key }, body))).then(function (r) { adminRoster(ROSTER.src, ROSTER.date, r.text); })
+        .catch(function (e) { b.disabled = false; b.textContent = t0; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); $('tmsg').textContent = e.message; });
+    };
+    $('tgo').onclick = function () { send(this, { start: $('tst').value, end: $('ten').value, reason: $('trsn').value }); };
+    if ($('tclr')) $('tclr').onclick = function () { send(this, { clear: true, reason: $('trsn').value }); };
+  }
   /** The action panel at the top of the roster. */
   function adminAct(op, key, name, task) {
-    var box = document.getElementById('act'), pick = { pid: '', label: '' }, targets = [];
-    var title = { remove: 'Remove ' + name, move: 'Move ' + name, hand: 'Hand off ' + name + '\'s spot', add: 'Add someone to ' + (task || '').replace(/^\([^)]*\)\s*/, '') + ' (' + standOf(task) + ')' }[op];
+    var box = document.getElementById('act'), pick = { pid: '', label: '' }, picks = [], targets = [];
+    if (op === 'time') return adminTime(key, name, task);
+    var posN = null; if (op === 'add') ROSTER.stands.forEach(function (st) { st.positions.forEach(function (p) { if (p.task === task) posN = p; }); });
+    var multi = op === 'add' && !!posN && posN.start !== undefined;   // a Hub that sends position times also takes several adds (Nov 29); older Hubs: one at a time
+    var openN = posN ? Math.max(0, posN.q - posN.people.length) : 0;
+    var title = { remove: 'Remove ' + name, move: 'Move ' + name, hand: 'Hand off ' + name + '\'s spot', add: (multi ? 'Add people to ' : 'Add someone to ') + (task || '').replace(/^\([^)]*\)\s*/, '') + ' (' + standOf(task) + ')' + (posN ? ' · ' + openN + ' open' : '') }[op];
     var needPerson = op === 'add' || op === 'hand', needSpot = op === 'move', overrides = op !== 'remove';
     var html = '<div style="border:1px solid #c7d2fe;background:#eef2ff;border-radius:10px;padding:10px;margin-top:8px"><b>' + esc(title) + '</b>';
-    if (needPerson) html += '<input id="aq" placeholder="Search name, email or phone"><div id="ares"></div><div id="apick" class="small"></div>';
+    if (needPerson) html += '<input id="aq" placeholder="Search name, email or phone"><div id="ares"></div><div id="apick" class="small"></div>' + (multi ? '<p class="small muted" style="margin:2px 0">Search and tap each person; add as many as you need, then Add.</p>' : '');
     if (needSpot) html += '<select id="aspot" style="width:100%;padding:8px;margin:6px 0"><option value="">Loading positions…</option></select>';
     if (op === 'add' || op === 'hand') html += '<select id="acr" style="width:100%;padding:8px;margin:6px 0"><option value="">Credit: their student on file</option><option value="General fund">Credit: General fund</option></select>';
     if (overrides) html += (op === 'hand' ? '' : '<label class="small" style="display:flex;align-items:center;gap:6px;margin:6px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin:0;flex:none" id="aovt"> Override open time / lock</label>') +
@@ -2043,8 +2073,18 @@
           $('ares').innerHTML = r.hits.slice(0, 8).map(function (x) {
             return '<button class="hit ahit" data-id="' + esc(x.personId) + '" data-n="' + esc(x.name) + '"><b>' + esc(x.name) + '</b>' + (x.minor ? ' <span class="small muted">(minor)</span>' : '') + '<div class="small muted">' + esc(x.email) + ' · ' + esc(x.status) + '</div></button>';
           }).join('') || '<p class="muted small">No matches.</p>';
-          Array.prototype.forEach.call(box.querySelectorAll('.ahit'), function (b) { b.onclick = function () { pick = { pid: b.getAttribute('data-id'), label: b.getAttribute('data-n') }; $('ares').innerHTML = ''; $('apick').innerHTML = 'Picked: <b>' + esc(pick.label) + '</b>'; }; });
+          Array.prototype.forEach.call(box.querySelectorAll('.ahit'), function (b) { b.onclick = function () {
+            pick = { pid: b.getAttribute('data-id'), label: b.getAttribute('data-n') }; $('ares').innerHTML = '';
+            if (!multi) { $('apick').innerHTML = 'Picked: <b>' + esc(pick.label) + '</b>'; return; }
+            if (!picks.some(function (q) { return q.pid === pick.pid; })) picks.push(pick);
+            $('aq').value = ''; $('aq').focus(); drawPicks();
+          }; });
         }).catch(function (e) { $('ares').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+      };
+      var drawPicks = function () {
+        $('apick').innerHTML = picks.length ? 'Adding: ' + picks.map(function (q, i) { return '<span style="display:inline-flex;align-items:center;gap:2px;border:1px solid #c7d2fe;background:#fff;border-radius:12px;padding:2px 4px 2px 8px;margin:2px">' + esc(q.label) + ' <button class="aunpick" data-i="' + i + '" style="border:0;background:none;cursor:pointer;font-size:15px;padding:0 4px" aria-label="Remove">×</button></span>'; }).join('') +
+          (posN && picks.length > openN ? ' <span class="err">' + picks.length + ' picked, ' + openN + ' open</span>' : '') : '';
+        Array.prototype.forEach.call(box.querySelectorAll('.aunpick'), function (u) { u.onclick = function () { picks.splice(+u.getAttribute('data-i'), 1); drawPicks(); }; });
       };
       $('aq').addEventListener('keydown', function (e) { if (e.key === 'Enter') search(); });
       $('aq').addEventListener('change', search);
@@ -2075,7 +2115,8 @@
     $('ago').onclick = function () {
       var b = this, body = { op: op, note: $('anote').value };
       if (key) body.key = key;
-      if (needPerson) { if (!pick.pid) { $('amsg').textContent = 'Search for and pick a volunteer.'; return; } body.pid = pick.pid; }
+      if (multi) { if (!picks.length) { $('amsg').textContent = 'Search for and tap at least one volunteer.'; return; } }
+      else if (needPerson) { if (!pick.pid) { $('amsg').textContent = 'Search for and pick a volunteer.'; return; } body.pid = pick.pid; }
       if (op === 'add') { body.src = ROSTER.src; body.date = ROSTER.date; body.task = task; }
       if (needSpot) { var v = $('aspot').value; if (!v) { $('amsg').textContent = 'Pick where to move them.'; return; } v = v.split('\u0001'); body.src = v[0]; body.date = v[1]; body.task = v[2]; }
       if ($('acr')) body.credit = $('acr').value;
@@ -2084,6 +2125,24 @@
       if ($('arsn')) body.reason = $('arsn').value;
       if ($('alate')) body.late = $('alate').checked;
       b.disabled = true; b.textContent = 'Saving…'; $('amsg').textContent = '';
+      if (multi) {   // one at a time, so each person gets their own checks; whoever fails stays picked with the reason
+        var done = [], fails = [], i = 0;
+        var next = function () {
+          if (i >= picks.length) {
+            if (!fails.length) return adminRoster(ROSTER.src, ROSTER.date, done.join(' '));
+            picks = fails.map(function (f) { return f.p; }); drawPicks(); homeC(true);
+            b.disabled = false; b.textContent = 'Add';
+            $('amsg').innerHTML = (done.length ? '<span style="color:#1e7e34">' + esc(done.join(' ')) + '</span><br>' : '') + fails.map(function (f) { return esc(f.p.label + ': ' + f.e); }).join('<br>');
+            if (fails.some(function (f) { return /Type a reason/.test(f.e); }) && $('arsn')) { $('arsn').style.display = ''; $('arsn').focus(); }
+            return;
+          }
+          var q = picks[i++], bq = Object.assign({}, body, { pid: q.pid });
+          b.textContent = 'Adding ' + i + ' of ' + picks.length + '…';
+          call('adminHubDo', adminReq(bq)).then(function (r) { done.push(r.text); next(); })
+            .catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); fails.push({ p: q, e: e.message }); next(); });
+        };
+        return next();
+      }
       call('adminHubDo', adminReq(body)).then(function (r) { adminRoster(ROSTER.src, ROSTER.date, r.text); })
         .catch(function (e) {
           b.disabled = false; b.textContent = { remove: 'Remove', move: 'Move', hand: 'Hand off', add: 'Add' }[op];
