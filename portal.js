@@ -245,7 +245,7 @@
     if (API && u.indexOf(API) === 0) return base + u.slice(API.length).replace(/^\/?/, '');
     return u;
   }
-  var READ_RE = /^(portal|myCrew|visit|clientError|directory|dirGoogle|leaveInfo|admin(HubGames|SuGames|Stands|Search|View|HubRoster|SuRoster|Tools|Health|Google|NoShows|Family|StandForm|CancelOptions|DocFile|DocQueue|LogStands|SheetList|WalkInStands))$/;
+  var READ_RE = /^(portal|myCrew|adminGlance|visit|clientError|directory|dirGoogle|leaveInfo|admin(HubGames|SuGames|Stands|Search|View|HubRoster|SuRoster|Tools|Health|Google|NoShows|Family|StandForm|CancelOptions|DocFile|DocQueue|LogStands|SheetList|WalkInStands))$/;
   /** Nov 14: when the Hub is busy (too many people at once, a timeout, a dropped connection) wait and try again quietly
    *  instead of showing an error. Reads retry on any of those. Changes retry only when Google turned the request away
    *  before the Hub ran it (too many at once), so nothing is ever saved twice. Up to 5 tries: waits 2, 4, 6, 8 seconds (about 20 s), with a note on screen while it waits. */
@@ -1043,7 +1043,7 @@
     var p0 = qs.get('p'), r0 = qs.get('hub'), s0 = qs.get('su'), d0 = qs.get('d') || '';
       state.admin = true;
       if (p0) return adminView(p0);
-      var t0 = qs.get('tool'), T0 = { home: adminToolsHome, review: toolReview, family: toolFamily, cancel: toolCancel, sheets: toolSheets, logs: toolLogs, noshows: toolNoShows, walkin: toolWalkIn, health: toolHealth, perms: toolPerms };
+      var t0 = qs.get('tool'), T0 = { home: adminToolsHome, review: toolReview, family: toolFamily, cancel: toolCancel, sheets: toolSheets, logs: toolLogs, noshows: toolNoShows, walkin: toolWalkIn, health: toolHealth, perms: toolPerms, glance: toolGlance };
       if (t0 && T0[t0]) return T0[t0]();
       if (qs.get('ms')) { state.canManage = adminLevel() >= 3; return adminManage(qs.get('ev') || '', d0); }
       if (r0 && d0) return adminRoster(r0, d0);
@@ -1907,7 +1907,7 @@
     homeCall('adminHubGames').then(function (r) {
       adminLevelSet(r);
       state.canManage = !!r.manage && adminLevel() >= 3;   // Hubs with section 32 (Manage stands in the admin view); Manager and up
-      var mb = state.canManage ? '<button class="btn primary" id="mstands" style="margin:0 0 8px">Manage stands: create or edit a Hub game</button>' : '';
+      var mb = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">' + (state.canManage ? '<button class="btn primary" id="mstands">Manage stands: create or edit a Hub game</button>' : '') + '<button class="btn" id="glance">All games at a glance</button></div>';
       if (!r.games.length) { el.innerHTML = mb + '<p class="muted">No upcoming Hub games.</p>'; on('#mstands', 'click', function () { adminManage(); }); return; }
       el.innerHTML = mb + r.games.map(function (g) {
         return '<div class="hrow"><span><b>' + esc(g.name) + '</b><div class="small muted">' + esc(g.day) + ' · ' + g.f + ' of ' + g.q + ' filled · ' +
@@ -1916,7 +1916,52 @@
       }).join('');
       on('.rost', 'click', function () { adminRoster(this.getAttribute('data-src'), this.getAttribute('data-date')); });
       on('#mstands', 'click', function () { adminManage(); });
+      on('#glance', 'click', function () { toolGlance(); });
     }).catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); el.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+  }
+  // ---------- admin: all Hub games at a glance (Nov 29): chairs / permit / non-permit fill, stands, lock toggle
+  function toolGlance(flash) {
+    adminUrl({ tool: 'glance' }); state.page = 'Portal admin glance'; spinner('Loading games…');
+    call('adminGlance', adminReq({})).then(function (r) {
+      adminLevelSet(r);
+      var can = adminLevel() >= 3, open = 0, need = 0;
+      var pill = function (lbl, c) {
+        if (!c.q) return '';
+        var p = c.f / c.q, col = p >= 1 ? '#1e7e34' : p >= 0.5 ? '#b45309' : '#b91c1c', bg = p >= 1 ? '#dcfce7' : p >= 0.5 ? '#fef3c7' : '#fee2e2';
+        return '<span style="display:inline-block;border-radius:12px;padding:2px 9px;margin:2px 4px 2px 0;font-size:13px;font-weight:bold;color:' + col + ';background:' + bg + '">' + lbl + ' ' + c.f + '/' + c.q + '</span>';
+      };
+      var stTag = function (g) {
+        var t = g.state === 'locked' ? ['Locked', '#b91c1c'] : g.state === 'open' ? ['Open', '#1e7e34'] : ['Opens ' + (g.opens || 'later'), '#6b7280'];
+        return '<span style="font-size:12px;font-weight:bold;color:#fff;background:' + t[1] + ';border-radius:10px;padding:2px 8px;white-space:nowrap">' + esc(t[0]) + '</span>' + (g.status !== 'Auto' ? ' <span class="small muted">(set by hand)</span>' : '');
+      };
+      r.games.forEach(function (g) { var o = g.q - g.f; open += o; if (o > 0) need++; });
+      var o = adminBar() + '<div class="card wide"><div class="row"><button class="btn sm" id="gback">← Back</button><b>All games at a glance</b><span class="small muted">' + r.games.length + ' games · ' + open + ' open spots · ' + need + ' need help</span></div>' +
+        (flash ? '<p style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<p class="err" id="glmsg"></p>' +
+        '<p class="small muted" style="margin:6px 0 0">Chairs = stand leads. Permit = alcohol-permit spots. Locked = no new sign-ups or self-cancels (hand-offs and admins still work).' + (can ? '' : ' Locking needs a Manager or Full admin.') + '</p></div>';
+      if (!r.games.length) o += '<div class="card"><p class="muted">No upcoming Hub games.</p></div>';
+      r.games.forEach(function (g, i) {
+        o += '<div class="card wide"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>' + esc(g.day) + ' · ' + esc(g.name) + '</b> ' + stTag(g) + '</span>' +
+          '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (can ? '<button class="btn sm glk" data-i="' + i + '" data-st="' + (g.state === 'locked' ? 'Open' : 'Locked') + '">' + (g.state === 'locked' ? 'Unlock' : 'Lock') + '</button>' +
+          (g.status !== 'Auto' ? '<button class="btn sm glk" data-i="' + i + '" data-st="Auto" title="Follow the game\'s open and lock times again">Back to auto</button>' : '') : '') +
+          '<button class="btn sm glr" data-i="' + i + '">Roster</button>' + (can ? '<button class="btn sm gle" data-i="' + i + '">Edit stands</button>' : '') + '</span></div>' +
+          '<div style="margin-top:6px">' + pill('Chairs', g.cats.chair) + pill('Permit', g.cats.permit) + pill('Non-permit', g.cats.non) + pill('Total', { f: g.f, q: g.q }) + '</div>' +
+          '<div class="small muted">' + g.stands.map(function (st) { return esc(st.code) + ' ' + st.f + '/' + st.q; }).join(' · ') + (g.canceled ? ' · ' + g.canceled + ' stand(s) canceled' : '') +
+          (g.state !== 'locked' && g.lockAt ? ' · locks ' + esc(g.lockAt) : '') + '</div></div>';
+      });
+      h(o + footer()); wireAdminBar();
+      on('#gback', 'click', adminSearch);
+      on('.glr', 'click', function () { var g = r.games[+this.getAttribute('data-i')]; adminRoster(g.src, g.date); });
+      on('.gle', 'click', function () { var g = r.games[+this.getAttribute('data-i')]; state.canManage = true; adminManage(g.src.replace(/^hub:\s*/i, ''), g.date); });
+      on('.glk', 'click', function () {
+        var b = this, g = r.games[+b.getAttribute('data-i')], st = b.getAttribute('data-st');
+        var lbl = { Open: 'Unlock', Locked: 'Lock', Auto: 'Back to auto' }[st];
+        if (b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap again: ' + lbl; return; }
+        b.disabled = true; b.textContent = 'Saving…';
+        call('adminGameLock', adminReq({ src: g.src, date: g.date, status: st })).then(function (x) {
+          toolGlance(g.day + ' · ' + g.name + ': ' + ({ open: 'open', locked: 'locked', notyet: 'not open yet' }[x.state] || x.state) + (st === 'Auto' ? ' (following its times again)' : '') + '.');
+        }).catch(function (e) { b.disabled = false; b.textContent = lbl; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); var m = document.getElementById('glmsg'); if (m) m.textContent = e.message; });
+      });
+    }).catch(adminFail);
   }
   // ---------- admin: SignUp.com games (section 29 on the Hub). Read only: who is on each stand, plus Reach out.
   function adminSuList() {
