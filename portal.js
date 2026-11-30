@@ -2024,13 +2024,13 @@
     var box = document.getElementById('act'), p = null, x = null;
     ROSTER.stands.forEach(function (st) { st.positions.forEach(function (q) { if (q.task === task) { p = q; q.people.forEach(function (y) { if (y.key === key) x = y; }); } }); });
     if (!p || !x) return;
-    box.innerHTML = '<div style="border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:10px;margin-top:8px"><b>Custom time for ' + esc(name) + '</b>' +
-      '<p class="small muted" style="margin:4px 0">Position time ' + esc(p.time) + '. They can start later or leave earlier (approved ahead of time). Their stand sheet, time sheet and calendar use this time.</p>' +
+    box.innerHTML = '<div style="border:1px solid #fcd34d;background:#fffbeb;color:#1f2937;border-radius:10px;padding:10px;margin-top:8px"><b>Custom time for ' + esc(name) + '</b>' +
+      '<p class="small" style="margin:4px 0;color:#4b5563">Position time ' + esc(p.time) + '. They can start later or leave earlier (approved ahead of time). Their stand sheet, time sheet and calendar use this time.</p>' +
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="small">Start <input type="time" id="tst" value="' + esc(to24(x.start)) + '" style="width:auto"></label>' +
       '<label class="small">End <input type="time" id="ten" value="' + esc(to24(x.end)) + '" style="width:auto"></label></div>' +
       '<input id="trsn" placeholder="Why (e.g. can\'t get there until 5:30, OK\'d by Nick). Logged.">' +
       '<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn primary sm" id="tgo">Save time</button>' + (x.custom ? '<button class="btn sm" id="tclr">Back to ' + esc(p.time) + '</button>' : '') + '<button class="btn sm" id="tno">Cancel</button></div>' +
-      '<p class="err" id="tmsg"></p><p class="small muted">Stamped "Admin – ' + esc((adminSess() || {}).name || 'you') + '", logged, and emailed to ' + esc(name.split(' ')[0]) + '.</p></div>';
+      '<p class="err" id="tmsg" style="color:#b91c1c"></p><p class="small" style="color:#4b5563">Stamped "Admin – ' + esc((adminSess() || {}).name || 'you') + '", logged, and emailed to ' + esc(name.split(' ')[0]) + '.</p></div>';
     box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     var $ = function (id) { return document.getElementById(id); };
     $('tno').onclick = function () { box.innerHTML = ''; };
@@ -2051,7 +2051,7 @@
     var openN = posN ? Math.max(0, posN.q - posN.people.length) : 0;
     var title = { remove: 'Remove ' + name, move: 'Move ' + name, hand: 'Hand off ' + name + '\'s spot', add: (multi ? 'Add people to ' : 'Add someone to ') + (task || '').replace(/^\([^)]*\)\s*/, '') + ' (' + standOf(task) + ')' + (posN ? ' · ' + openN + ' open' : '') }[op];
     var needPerson = op === 'add' || op === 'hand', needSpot = op === 'move', overrides = op !== 'remove';
-    var html = '<div style="border:1px solid #c7d2fe;background:#eef2ff;border-radius:10px;padding:10px;margin-top:8px"><b>' + esc(title) + '</b>';
+    var html = '<div style="border:1px solid #c7d2fe;background:#eef2ff;color:#1f2937;border-radius:10px;padding:10px;margin-top:8px"><b>' + esc(title) + '</b>';
     if (needPerson) html += '<input id="aq" placeholder="Search name, email or phone"><div id="ares"></div><div id="apick" class="small"></div>' + (multi ? '<p class="small muted" style="margin:2px 0">Search and tap each person; add as many as you need, then Add.</p>' : '');
     if (needSpot) html += '<select id="aspot" style="width:100%;padding:8px;margin:6px 0"><option value="">Loading positions…</option></select>';
     if (op === 'add' || op === 'hand') html += '<select id="acr" style="width:100%;padding:8px;margin:6px 0"><option value="">Credit: their student on file</option><option value="General fund">Credit: General fund</option></select>';
