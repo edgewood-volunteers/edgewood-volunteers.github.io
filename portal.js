@@ -245,7 +245,7 @@
     if (API && u.indexOf(API) === 0) return base + u.slice(API.length).replace(/^\/?/, '');
     return u;
   }
-  var READ_RE = /^(portal|visit|clientError|directory|dirGoogle|leaveInfo|admin(HubGames|SuGames|Stands|Search|View|HubRoster|SuRoster|Tools|Health|Google|NoShows|Family|StandForm|CancelOptions|DocFile|DocQueue|LogStands|SheetList|WalkInStands))$/;
+  var READ_RE = /^(portal|myCrew|visit|clientError|directory|dirGoogle|leaveInfo|admin(HubGames|SuGames|Stands|Search|View|HubRoster|SuRoster|Tools|Health|Google|NoShows|Family|StandForm|CancelOptions|DocFile|DocQueue|LogStands|SheetList|WalkInStands))$/;
   /** Nov 14: when the Hub is busy (too many people at once, a timeout, a dropped connection) wait and try again quietly
    *  instead of showing an error. Reads retry on any of those. Changes retry only when Google turned the request away
    *  before the Hub ran it (too many at once), so nothing is ever saved twice. Up to 5 tries: waits 2, 4, 6, 8 seconds (about 20 s), with a note on screen while it waits. */
@@ -708,6 +708,7 @@
       }
       if (sh.callH) out += '<div class="note">Running late or can\'t make it within ' + esc(sh.callH) + ' hours of your shift? Call or text your stand lead. Please clock in no more than ' + esc(sh.early || 15) + ' minutes early.</div>';
     }
+    if (next && next.key && !asAdmin) out += '<button class="btn" id="nextman">Who\'s working · hand off · can\'t make it</button>';
     if (up.length || (sh.rows || []).length) out += '<button class="btn" id="cal">' + ICON.cal + 'See all my shifts (' + up.length + ' upcoming)</button>';
     out += '</div>';
 
@@ -776,6 +777,7 @@
     h(out);
     if (!asAdmin) wireHeader(); else { wireAdminBar(); toolPersonWire(d.adminView || {}); }
     on('#cal', 'click', function () { calendar(d, asAdmin); });
+    on('#nextman', 'click', function () { var nt = new Date(next.t); state.cal = new Date(nt.getFullYear(), nt.getMonth(), 1); state.calOpen = next.key; calendar(d, asAdmin); });
     on('#hist', 'click', function () { history_(d, asAdmin); });
     on('#manage', 'click', function (e) { e.preventDefault(); manageDevice(d); });
     if (!asAdmin) { a2hsWire(); gLinkWire(); }
@@ -875,8 +877,10 @@
     on('#back', 'click', function () { state.cal = null; renderHome(d, asAdmin); });
     on('#prev', 'click', function () { state.cal = new Date(y, mo - 1, 1); calendar(d, asAdmin); });
     on('#next', 'click', function () { state.cal = new Date(y, mo + 1, 1); calendar(d, asAdmin); });
-    on('.chip', 'click', function () {
-      var i = byDay[this.getAttribute('data-k')][+this.getAttribute('data-n')], x = i.x, o = '<div class="card inner"><b>' + esc(x.date) + (x.event ? ' · ' + esc(x.event) : '') + '</b><div>' + esc(x.stand) + '</div>';
+    on('.chip', 'click', function () { showDet(byDay[this.getAttribute('data-k')][+this.getAttribute('data-n')]); });
+    if (state.calOpen) { var want = state.calOpen; state.calOpen = null; items.forEach(function (i) { if (i.up && i.x.key === want) showDet(i); }); }
+    function showDet(i) {
+      var x = i.x, o = '<div class="card inner"><b>' + esc(x.date) + (x.event ? ' · ' + esc(x.event) : '') + '</b><div>' + esc(x.stand) + '</div>';
       if (i.up) {
         o += '<div>' + esc(x.start || '') + (x.end ? '–' + esc(x.end) : '') + '</div>';
         if (x.youLead) o += '<div class="small">You\'re the stand lead.</div>';
@@ -884,8 +888,64 @@
       } else {
         o += '<div>' + esc(x.start || '') + (x.end ? '–' + esc(x.end) : '') + ' · ' + esc(x.hours) + ' hours' + (x.student ? ' · credited to ' + esc(x.student) : '') + '</div><div class="small muted">' + esc(x.status || '') + '</div>';
       }
-      document.getElementById('det').innerHTML = o + '</div>';
-    });
+      var act = i.up && x.key && !asAdmin;
+      if (act && x.hub) o += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="xhand">Hand off</button><button class="btn sm" id="xdrop">Can\'t make it</button></div><div id="xact"></div>';
+      if (act) o += '<div id="crew" class="small muted" style="margin-top:10px">Loading who\'s working…</div>';
+      var det = document.getElementById('det'); det.innerHTML = o + '</div>'; det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (!act) return;
+      var me = activeEntry(), rq = function (b) { return Object.assign(reqOf(me), b); };
+      call('myCrew', rq({ key: x.key })).then(function (r) { var c = document.getElementById('crew'); if (c) { c.className = ''; c.innerHTML = crewHtml(r); wireCrew(r); } })
+        .catch(function (e) { var c = document.getElementById('crew'); if (c) c.textContent = e.message; });
+      var after = function (msg) { homeC(true); var box = document.getElementById('xact'); if (box) box.innerHTML = '<p style="color:#1e7e34;font-weight:bold">' + esc(msg) + '</p>'; setTimeout(function () { state.cal = null; home(); }, 2200); };
+      on('#xdrop', 'click', function () {
+        var b = this;
+        if (b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap again to drop this shift'; b.style.background = '#b91c1c'; b.style.color = '#fff';
+          document.getElementById('xact').innerHTML = '<p class="small">' + (x.state === 'locked' ? 'Sign-up is locked for this game, so it may need the IU liaison. Hand off is the better choice now.' : 'The spot opens for someone else. Dropping close to the game counts as a late drop.') + '</p>'; return; }
+        b.disabled = true; b.textContent = 'Dropping…';
+        call('hubCancel', rq({ key: x.key })).then(function (r) {
+          if (r && r.status === 'confirm') { b.textContent = 'Check your email'; document.getElementById('xact').innerHTML = '<p class="small">We emailed you a link to confirm. (Signing in with your code or Google skips this.)</p>'; return; }
+          after('Dropped. Thanks for letting us know.');
+        }).catch(function (e) { b.disabled = false; b.textContent = 'Can\'t make it'; document.getElementById('xact').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+      });
+      on('#xhand', 'click', function () {
+        var saved = codes().filter(function (e) { return e.code && e.id !== (me || {}).id; });
+        var box = document.getElementById('xact');
+        box.innerHTML = '<div style="border:1px solid #c7d2fe;background:#eef2ff;color:#1f2937;border-radius:10px;padding:10px;margin-top:8px"><b>Who\'s taking it?</b>' +
+          (saved.length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + saved.map(function (e) { return '<button class="btn sm hpick" data-code="' + esc(e.code) + '">' + esc(e.first || fmtCode(e.code)) + '</button>'; }).join('') + '</div>' : '') +
+          '<input id="hmail" type="email" placeholder="' + (saved.length ? 'Or their email' : 'Their email') + '"><div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary sm" id="hgo">Send</button><button class="btn sm" id="hno">Cancel</button></div>' +
+          '<p class="small" style="color:#4b5563">Someone saved on this phone, or who shares your email, gets it right away. Anyone else gets an email and has to accept; until then it stays yours.</p><p class="err" id="hmsg"></p></div>';
+        var send = function (to, b) {
+          b.disabled = true; var t0 = b.textContent; b.textContent = 'Sending…';
+          call('hubHand', rq({ key: x.key, to: to })).then(function (r) {
+            if (r.status === 'confirm') { box.innerHTML = '<p class="small">We emailed you a link to confirm the hand-off.</p>'; return; }
+            after(r.status === 'done' ? 'Handed off to ' + r.to + '.' : 'Asked ' + r.to + '. It stays yours until they accept.');
+          }).catch(function (e) { b.disabled = false; b.textContent = t0; document.getElementById('hmsg').textContent = e.message; });
+        };
+        on('.hpick', 'click', function () { send({ code: this.getAttribute('data-code') }, this); });
+        on('#hgo', 'click', function () { var em = document.getElementById('hmail').value.trim(); if (!/@/.test(em)) { document.getElementById('hmsg').textContent = 'Type their email, or tap someone saved on this phone.'; return; } send({ email: em }, this); });
+        on('#hno', 'click', function () { box.innerHTML = ''; });
+      });
+    }
+    function crewHtml(r) {
+      var o = '<div class="card inner" style="margin-top:8px"><b>' + (r.lead ? 'Your crew' : 'Who\'s working') + ' · ' + esc(r.stand) + '</b> <span class="small muted">(' + r.crew.length + ')</span>';
+      if (r.lead) {
+        var nums = []; r.crew.forEach(function (c) { var n = digitsOf(c.phone); if (n && !c.me && nums.indexOf(n) < 0) nums.push(n); });
+        if (nums.length) o += '<div style="margin:6px 0"><a class="btn primary sm" id="crewtxt" href="#">Text the whole crew (' + nums.length + ')</a></div><p class="small muted" style="margin:0 0 4px">Opens a group text on this phone; everyone in it sees each other\'s numbers.</p>';
+        r.__nums = nums;
+      }
+      r.crew.forEach(function (c) {
+        var tag = r.lead ? (c.permitSpot ? (c.missing.some(function (m) { return /permit|alcohol/i.test(m); }) ? ' <span class="err small">permit missing</span>' : ' <span class="small" style="color:#1e7e34">permit OK</span>') : '') +
+          (c.missing && c.missing.length && !(c.permitSpot && c.missing.every(function (m) { return /permit|alcohol/i.test(m); })) ? ' <span class="err small">missing: ' + esc(c.missing.join(', ')) + '</span>' : '') : '';
+        o += '<div class="hrow"><span><b>' + esc(c.name) + '</b>' + (c.me ? ' <span class="small muted">(you)</span>' : '') + (c.lead ? ' <span class="small muted">· lead</span>' : '') + (r.lead && c.minor ? ' <span class="small muted">(minor)</span>' : '') + tag +
+          '<div class="small muted">' + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div></span>' +
+          (r.lead && !c.me && c.phone ? '<span class="acts" style="display:flex;gap:4px"><a class="btn sm" href="' + telLink(c.phone) + '">Call</a><a class="btn sm" href="' + telLink(c.phone, 'sms', hiText(c.first + (c.parent ? '\'s parent' : ''), r.me, ', your stand lead for ' + r.stand + ' on ' + r.date)) + '">Text</a></span>' : '') + '</div>';
+      });
+      if (r.lead && r.crew.some(function (c) { return !c.me && !c.phone; })) o += '<p class="small err">No phone on file: ' + r.crew.filter(function (c) { return !c.me && !c.phone; }).map(function (c) { return esc(c.name); }).join(', ') + '</p>';
+      return o + '</div>';
+    }
+    function wireCrew(r) {
+      on('#crewtxt', 'click', function () { this.href = smsHref(r.__nums, 'Hi, this is ' + r.me + ', your stand lead for ' + r.stand + ' at ' + r.game + ' on ' + r.date + '. '); });
+    }
   }
 
   // ---------- hours history
