@@ -889,7 +889,8 @@
         o += '<div>' + esc(x.start || '') + (x.end ? '–' + esc(x.end) : '') + ' · ' + esc(x.hours) + ' hours' + (x.student ? ' · credited to ' + esc(x.student) : '') + '</div><div class="small muted">' + esc(x.status || '') + '</div>';
       }
       var act = i.up && x.key && !asAdmin;
-      if (act && x.hub) o += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="xhand">Hand off</button><button class="btn sm" id="xdrop">Can\'t make it</button></div><div id="xact"></div>';
+      var noDrop = x.state === 'locked' || x.dropLocked;
+      if (act && x.hub) o += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="xhand">Hand off</button>' + (noDrop ? '' : '<button class="btn sm" id="xdrop">Can\'t make it</button>') + '</div><div id="xact">' + (noDrop ? '<p class="small">It\'s too close to the game to drop this shift. Can\'t make it? Hand it off to someone, or contact the IU liaison.</p>' : '') + '</div>';
       if (act) o += '<div id="crew" class="small muted" style="margin-top:10px">Loading who\'s working…</div>';
       var det = document.getElementById('det'); det.innerHTML = o + '</div>'; det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       if (!act) return;
@@ -938,7 +939,7 @@
           (c.missing && c.missing.length && !(c.permitSpot && c.missing.every(function (m) { return /permit|alcohol/i.test(m); })) ? ' <span class="err small">missing: ' + esc(c.missing.join(', ')) + '</span>' : '') : '';
         o += '<div class="hrow"><span><b>' + esc(c.name) + '</b>' + (c.me ? ' <span class="small muted">(you)</span>' : '') + (c.lead ? ' <span class="small muted">· lead</span>' : '') + (r.lead && c.minor ? ' <span class="small muted">(minor)</span>' : '') + tag +
           '<div class="small muted">' + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div></span>' +
-          (r.lead && !c.me && c.phone ? '<span class="acts" style="display:flex;gap:4px"><a class="btn sm" href="' + telLink(c.phone) + '">Call</a><a class="btn sm" href="' + telLink(c.phone, 'sms', hiText(c.first + (c.parent ? '\'s parent' : ''), r.me, ', your stand lead for ' + r.stand + ' on ' + r.date)) + '">Text</a></span>' : '') + '</div>';
+          (r.lead && !c.me && c.phone ? '<span class="acts" style="display:flex;gap:4px;align-self:center;flex-shrink:0"><a class="btn sm" style="height:auto" href="' + telLink(c.phone) + '">Call</a><a class="btn sm" href="' + telLink(c.phone, 'sms', hiText(c.first + (c.parent ? '\'s parent' : ''), r.me, ', your stand lead for ' + r.stand + ' on ' + r.date)) + '" style="height:auto">Text</a></span>' : '') + '</div>';
       });
       if (r.lead && r.crew.some(function (c) { return !c.me && !c.phone; })) o += '<p class="small err">No phone on file: ' + r.crew.filter(function (c) { return !c.me && !c.phone; }).map(function (c) { return esc(c.name); }).join(', ') + '</p>';
       return o + '</div>';
@@ -1967,7 +1968,7 @@
   function adminSuList() {
     var el = document.getElementById('sugames'); if (!el) return;
     homeCall('adminSuGames').then(function (r) {
-      if (!r.games.length) { el.innerHTML = '<p class="muted">No SignUp.com games from the last 2 days on.</p>'; return; }
+      if (!r.games.length) { var cd = el.closest('.card'); if (cd) cd.remove(); else el.innerHTML = ''; return; }   // Dec 1: SignUp.com is retired; hide the card when it has nothing
       var show = function (all) {
         var list = all ? r.games : r.games.slice(0, 8), per = {}, seenDay = {};
         r.games.forEach(function (g) { per[g.date] = (per[g.date] || 0) + 1; });
