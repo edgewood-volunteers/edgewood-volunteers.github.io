@@ -77,6 +77,15 @@
   #hub.portal .or::before, #hub.portal .or::after { content: ''; flex: 1; border-top: 1px solid #e5e7eb; }
   footer { text-align: center; font-size: 12px; color: #6b7280; margin: 18px 12px; }
 </style>
+<script>
+// Dec 1, 2026 (Nick): Facebook/Google/email tracking tags (fbclid, gclid, utm_*) are removed from the address bar on arrival,
+// so a bookmark or home-screen icon saves the clean address. Nothing the Hub uses is touched.
+(function () { try {
+  var u = new URL(location.href), drop = [];
+  u.searchParams.forEach(function (v, k) { if (/^(fbclid|gclid|dclid|msclkid|mc_eid|igshid|utm_[a-z]+)$/i.test(k)) drop.push(k); });
+  if (drop.length) { drop.forEach(function (k) { u.searchParams.delete(k); }); history.replaceState(history.state, '', u.pathname + (u.search === '?' ? '' : u.search) + u.hash); }
+} catch (e) {} })();
+</script>
 <script src="config.js"></script>
 </head>
 <body>
@@ -101,13 +110,13 @@
   if (!q || q === '?' || v0 === 'home' || v0 === 'leave' || v0 === 'admin' || v0 === 'directory') {   // the portal and the leave page are built here, not by the Hub
     var hub = document.getElementById('hub'); hub.className = 'wrap portal'; hub.innerHTML = '';
     if (window.HUB_ENV && window.HUB_ENV !== 'LIVE') { hub.style.paddingTop = '22px'; var bar = document.createElement('div'); bar.className = 'env'; bar.textContent = window.HUB_ENV + ' – test copy, not live data'; document.body.appendChild(bar); }
-    var sc = document.createElement('script'); sc.src = (window.HUB_ASSETS || '') + 'portal.js?v=13ffde5-1796113879'; document.body.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = (window.HUB_ASSETS || '') + 'portal.js?v=bf8df6b-1796133524'; document.body.appendChild(sc);
     return;
   }
   if (v0 === 'release') {   // sign the minor release online (Levy Exhibit G): student + parent, built here like the Levy packet
     var hub3 = document.getElementById('hub'); hub3.className = 'wrap portal'; hub3.innerHTML = '<div class="card center"><div class="spin"></div><p class="muted">Loading…</p></div>';
     if (window.HUB_ENV && window.HUB_ENV !== 'LIVE') { hub3.style.paddingTop = '22px'; var bar3 = document.createElement('div'); bar3.className = 'env'; bar3.textContent = window.HUB_ENV + ' – test copy, not live data'; document.body.appendChild(bar3); }
-    var A3 = window.HUB_ASSETS || '', srcs3 = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A3 + 'release-fill.js?v=13ffde5-1796113879', A3 + 'release.js?v=13ffde5-1796113879'];
+    var A3 = window.HUB_ASSETS || '', srcs3 = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A3 + 'release-fill.js?v=bf8df6b-1796133524', A3 + 'release.js?v=bf8df6b-1796133524'];
     (function next() { var s = srcs3.shift(); if (!s) return; var e = document.createElement('script'); e.src = s; e.onload = next;
       e.onerror = function () { hub3.innerHTML = '<div class="card"><p class="err">This page could not load right now. Please try again in a minute.</p></div>'; }; document.body.appendChild(e); })();
     return;
@@ -115,7 +124,7 @@
   if (v0 === 'levy') {   // sign the Levy packet online: built here (pdf-lib stamps Levy's PDF in the browser)
     var hub2 = document.getElementById('hub'); hub2.className = 'wrap portal'; hub2.innerHTML = '<div class="card center"><div class="spin"></div><p class="muted">Loading…</p></div>';
     if (window.HUB_ENV && window.HUB_ENV !== 'LIVE') { hub2.style.paddingTop = '22px'; var bar2 = document.createElement('div'); bar2.className = 'env'; bar2.textContent = window.HUB_ENV + ' – test copy, not live data'; document.body.appendChild(bar2); }
-    var A = window.HUB_ASSETS || '', srcs = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A + 'levy-fill.js?v=13ffde5-1796113879', A + 'levy.js?v=13ffde5-1796113879'];
+    var A = window.HUB_ASSETS || '', srcs = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A + 'levy-fill.js?v=bf8df6b-1796133524', A + 'levy.js?v=bf8df6b-1796133524'];
     (function next() { var s = srcs.shift(); if (!s) return; var e = document.createElement('script'); e.src = s; e.onload = next;
       e.onerror = function () { hub2.innerHTML = '<div class="card"><p class="err">This page could not load right now. Please try again in a minute.</p></div>'; }; document.body.appendChild(e); })();
     return;
