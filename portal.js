@@ -263,7 +263,10 @@
         if (!shown && !quiet) { shown = true; busyNote(1); }
         return new Promise(function (ok) { setTimeout(ok, 2000 * (n + 1)); }).then(function () { return once(n + 1); });
       };
-      return fetch(API, { method: 'POST', body: payload }).then(function (r) {
+      // Dec 1, 2026: a read that hasn't answered in 45 s is dropped and retried (a dead connection used to freeze a card for good).
+      var ac = (read && typeof AbortController !== 'undefined') ? new AbortController() : null, tmo = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, 45000) : 0;
+      return fetch(API, ac ? { method: 'POST', body: payload, signal: ac.signal } : { method: 'POST', body: payload }).then(function (r) {
+        if (tmo) clearTimeout(tmo);
         return r.text().then(function (t) {
           var j; try { j = JSON.parse(t); } catch (e) { j = null; }
           if (!j) {   // Google's own error page, not the Hub's answer
@@ -276,7 +279,8 @@
           }
           return j.result;
         });
-      }, function () {   // no connection, or it dropped
+      }, function () {   // no connection, it dropped, or it timed out (reads)
+        if (tmo) clearTimeout(tmo);
         if (read) return again('busy');
         throw new Error('The connection dropped. Check the page before trying again, so nothing is saved twice.');
       });
@@ -1093,7 +1097,7 @@
   /** Nov 14 (Nick): the admin home's lists come back instantly. Each list's answer is kept for 2 minutes; going back to the
    *  admin home within that time redraws from memory instead of asking the Hub again. "Refresh" on the home forces a reload. */
   // A function, not a var: the router near the top returns before a var placed here would be set.
-  function homeC(clear) { if (clear || !window.__hubHomeC) window.__hubHomeC = {}; return window.__hubHomeC; }
+  function homeC(clear) { if (clear || !window.__hubHomeC) window.__hubHomeC = {}; if (clear) window.__hubPend = {}; return window.__hubHomeC; }   // Dec 1: clearing also drops requests still waiting
   function homeCall(action) { return memoCall(action, adminReq({}), ''); }
   /** Nov 14: same 2-minute memory for the volunteer dashboard (switching people), a volunteer's admin page, rosters,
    *  Whole day and the directory. Copies go in and out so a screen that changes its data can't change the memory. */
@@ -1163,7 +1167,7 @@
         '<button class="btn primary" id="goday" style="min-width:170px">Open game day</button></div>');
       on('#goday', 'click', function () { adminDay(todayIso()); });
     }
-    on('#homerefresh', 'click', function (e) { e.preventDefault(); homeC(true); adminSearch(); });
+    on('#homerefresh', 'click', function (e) { e.preventDefault(); homeC(true); window.__hubPend = {}; adminSearch(); });
     adminHubList();
     adminSuList();
     homeCall('adminStands').then(function (r) {
