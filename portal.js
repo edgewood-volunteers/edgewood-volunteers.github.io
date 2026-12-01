@@ -713,7 +713,7 @@
       if (sh.callH && next.youLead) out += '<div class="note">Your crew calls or texts you if they\'re running late within ' + esc(sh.callH) + ' hours of the shift. Can\'t make it yourself? Contact the IU liaison right away. Please clock in no more than ' + esc(sh.early || 15) + ' minutes early.</div>';   // Dec 1 (Nick): the lead isn't told to call the lead
       else if (sh.callH) out += '<div class="note">Running late or can\'t make it within ' + esc(sh.callH) + ' hours of your shift? Call or text your stand lead. Please clock in no more than ' + esc(sh.early || 15) + ' minutes early.</div>';
     }
-    if (next && next.key && !asAdmin) out += '<button class="btn' + (next.youLead ? ' primary' : '') + '" id="nextman">' + (next.youLead ? 'My crew: stand roster, call or text' : 'Who\'s working · hand off · can\'t make it') + '</button>';   // Dec 1 (Nick): leads get a roster button
+    if (next && next.key && !asAdmin) out += '<button class="btn' + (next.youLead ? ' primary' : '') + '" id="nextman">' + (next.youLead ? 'My crew: stand roster, call or text' : 'Who\'s on my stand · hand off · can\'t make it') + '</button>';   // Dec 1 (Nick): leads get a roster button
     if (up.length || (sh.rows || []).length) out += '<button class="btn" id="cal">' + ICON.cal + 'See all my shifts (' + up.length + ' upcoming)</button>';
     out += '</div>';
 
