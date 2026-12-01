@@ -710,9 +710,10 @@
         else if (next.phoneLater) out += '<span class="muted small" style="text-align:right">Call/text shows<br>' + esc(sh.showH || 48) + ' h before</span>';
         out += '</div>';
       }
-      if (sh.callH) out += '<div class="note">Running late or can\'t make it within ' + esc(sh.callH) + ' hours of your shift? Call or text your stand lead. Please clock in no more than ' + esc(sh.early || 15) + ' minutes early.</div>';
+      if (sh.callH && next.youLead) out += '<div class="note">Your crew calls or texts you if they\'re running late within ' + esc(sh.callH) + ' hours of the shift. Can\'t make it yourself? Contact the IU liaison right away. Please clock in no more than ' + esc(sh.early || 15) + ' minutes early.</div>';   // Dec 1 (Nick): the lead isn't told to call the lead
+      else if (sh.callH) out += '<div class="note">Running late or can\'t make it within ' + esc(sh.callH) + ' hours of your shift? Call or text your stand lead. Please clock in no more than ' + esc(sh.early || 15) + ' minutes early.</div>';
     }
-    if (next && next.key && !asAdmin) out += '<button class="btn" id="nextman">Who\'s working · hand off · can\'t make it</button>';
+    if (next && next.key && !asAdmin) out += '<button class="btn' + (next.youLead ? ' primary' : '') + '" id="nextman">' + (next.youLead ? 'My crew: stand roster, call or text' : 'Who\'s working · hand off · can\'t make it') + '</button>';   // Dec 1 (Nick): leads get a roster button
     if (up.length || (sh.rows || []).length) out += '<button class="btn" id="cal">' + ICON.cal + 'See all my shifts (' + up.length + ' upcoming)</button>';
     out += '</div>';
 
@@ -872,11 +873,27 @@
       }).join('') + '</div>';
     }
     var name = m.toLocaleString(undefined, { month: 'long', year: 'numeric' });
+    // Dec 1, 2026 (Nick): Calendar / List switch; the choice is remembered on this device.
+    var asList = false; try { asList = localStorage.getItem('hubCalView') === 'list'; } catch (e) {}
+    var seg = '<span style="display:inline-flex;gap:4px"><button class="btn sm' + (asList ? '' : ' primary') + '" id="vcal">Calendar</button><button class="btn sm' + (asList ? ' primary' : '') + '" id="vlist">List</button></span>';
+    var listHtml = '';
+    if (asList) {
+      var ups = items.filter(function (i) { return i.up; }).sort(function (a, b) { return a.t - b.t; }), past = items.filter(function (i) { return !i.up; }).sort(function (a, b) { return b.t - a.t; });
+      var li = function (i) { var x = i.x, k = dayKey(i.t), n = (byDay[k] || []).indexOf(i);
+        return '<button class="chip' + (i.up ? '' : ' past') + '" data-k="' + k + '" data-n="' + n + '" style="display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;white-space:normal">' +
+          '<b>' + esc(x.date || new Date(i.t).toLocaleDateString()) + '</b>' + (x.event ? ' · ' + esc(x.event) : '') + '<br><span class="small">' + esc(x.stand || '') +
+          (i.up ? (x.start ? ' · ' + esc(x.start) + (x.end ? '–' + esc(x.end) : '') : '') : ' · ' + esc(String(x.hours || 0)) + ' h') + '</span></button>'; };
+      listHtml = '<h3 style="margin:10px 0 4px">Upcoming (' + ups.length + ')</h3>' + (ups.length ? ups.map(li).join('') : '<p class="small muted">No upcoming shifts.</p>') +
+        (past.length ? '<h3 style="margin:14px 0 4px">Worked</h3>' + past.slice(0, 20).map(li).join('') + (past.length > 20 ? '<p class="small muted">Showing the last 20.</p>' : '') : '');
+    }
     h((asAdmin ? adminBar(state.adminData) : header(d.me.first, d.isAdmin)) +
-      '<div class="card calcard"><div class="row"><button class="btn sm" id="back">← Back</button><b>My shifts</b><span></span></div>' +
+      '<div class="card calcard"><div class="row"><button class="btn sm" id="back">← Back</button><b>My shifts</b>' + seg + '</div>' +
+      (asList ? listHtml + '<p class="small muted">Tap a shift for details.</p>' :
       '<div class="row"><button class="btn sm" id="prev">‹</button><b>' + esc(name) + '</b><button class="btn sm" id="next">›</button></div>' +
       '<div class="cal"><div class="wd">Sun</div><div class="wd">Mon</div><div class="wd">Tue</div><div class="wd">Wed</div><div class="wd">Thu</div><div class="wd">Fri</div><div class="wd">Sat</div>' + cells + '</div>' +
-      '<p class="small muted">Blue = upcoming · grey = worked. Tap a shift for details.</p><div id="det"></div></div>' + footer());
+      '<p class="small muted">Blue = upcoming · grey = worked. Tap a shift for details.</p>') + '<div id="det"></div></div>' + footer());
+    on('#vcal', 'click', function () { try { localStorage.setItem('hubCalView', 'cal'); } catch (e) {} calendar(d, asAdmin); });
+    on('#vlist', 'click', function () { try { localStorage.setItem('hubCalView', 'list'); } catch (e) {} calendar(d, asAdmin); });
     if (!asAdmin) wireHeader(); else wireAdminBar();
     on('#back', 'click', function () { state.cal = null; renderHome(d, asAdmin); });
     on('#prev', 'click', function () { state.cal = new Date(y, mo - 1, 1); calendar(d, asAdmin); });
