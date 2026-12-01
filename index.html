@@ -109,13 +109,13 @@
   if (!q || q === '?' || v0 === 'home' || v0 === 'leave' || v0 === 'admin' || v0 === 'directory') {   // the portal and the leave page are built here, not by the Hub
     var hub = document.getElementById('hub'); hub.className = 'wrap portal'; hub.innerHTML = '';
     if (window.HUB_ENV && window.HUB_ENV !== 'LIVE') { hub.style.paddingTop = '22px'; var bar = document.createElement('div'); bar.className = 'env'; bar.textContent = window.HUB_ENV + ' – test copy, not live data'; document.body.appendChild(bar); }
-    var sc = document.createElement('script'); sc.src = (window.HUB_ASSETS || '') + 'portal.js?v=bf8df6b-1796133524'; document.body.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = (window.HUB_ASSETS || '') + 'portal.js?v=1801af4-1796136108'; document.body.appendChild(sc);
     return;
   }
   if (v0 === 'release') {   // sign the minor release online (Levy Exhibit G): student + parent, built here like the Levy packet
     var hub3 = document.getElementById('hub'); hub3.className = 'wrap portal'; hub3.innerHTML = '<div class="card center"><div class="spin"></div><p class="muted">Loading…</p></div>';
     if (window.HUB_ENV && window.HUB_ENV !== 'LIVE') { hub3.style.paddingTop = '22px'; var bar3 = document.createElement('div'); bar3.className = 'env'; bar3.textContent = window.HUB_ENV + ' – test copy, not live data'; document.body.appendChild(bar3); }
-    var A3 = window.HUB_ASSETS || '', srcs3 = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A3 + 'release-fill.js?v=bf8df6b-1796133524', A3 + 'release.js?v=bf8df6b-1796133524'];
+    var A3 = window.HUB_ASSETS || '', srcs3 = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A3 + 'release-fill.js?v=1801af4-1796136108', A3 + 'release.js?v=1801af4-1796136108'];
     (function next() { var s = srcs3.shift(); if (!s) return; var e = document.createElement('script'); e.src = s; e.onload = next;
       e.onerror = function () { hub3.innerHTML = '<div class="card"><p class="err">This page could not load right now. Please try again in a minute.</p></div>'; }; document.body.appendChild(e); })();
     return;
@@ -123,7 +123,7 @@
   if (v0 === 'levy') {   // sign the Levy packet online: built here (pdf-lib stamps Levy's PDF in the browser)
     var hub2 = document.getElementById('hub'); hub2.className = 'wrap portal'; hub2.innerHTML = '<div class="card center"><div class="spin"></div><p class="muted">Loading…</p></div>';
     if (window.HUB_ENV && window.HUB_ENV !== 'LIVE') { hub2.style.paddingTop = '22px'; var bar2 = document.createElement('div'); bar2.className = 'env'; bar2.textContent = window.HUB_ENV + ' – test copy, not live data'; document.body.appendChild(bar2); }
-    var A = window.HUB_ASSETS || '', srcs = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A + 'levy-fill.js?v=bf8df6b-1796133524', A + 'levy.js?v=bf8df6b-1796133524'];
+    var A = window.HUB_ASSETS || '', srcs = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A + 'levy-fill.js?v=1801af4-1796136108', A + 'levy.js?v=1801af4-1796136108'];
     (function next() { var s = srcs.shift(); if (!s) return; var e = document.createElement('script'); e.src = s; e.onload = next;
       e.onerror = function () { hub2.innerHTML = '<div class="card"><p class="err">This page could not load right now. Please try again in a minute.</p></div>'; }; document.body.appendChild(e); })();
     return;
@@ -153,10 +153,15 @@
       links + (env ? '<span style="margin-left:auto;background:#b45309;color:#fff;font-size:12px;padding:3px 8px;border-radius:6px">' + window.HUB_ENV + ' – test copy</span>' : '') + '</nav>';
   }
   var url = window.HUB_API + q + (q.indexOf('?') === 0 ? '&' : '?') + 'raw=1';
-  fetch(url).then(function (r) {
-    if (!r.ok) throw new Error('status ' + r.status);
-    return r.text();
-  }).then(function (html) {
+  // Dec 1, 2026: a page request that hasn't answered in 30 s is dropped and tried again (twice), so one dead connection
+  // can't leave the page on "Loading…" forever.
+  function get(n) {
+    var ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = ac ? setTimeout(function () { ac.abort(); }, 30000) : 0;
+    return fetch(url, ac ? { signal: ac.signal } : {}).then(function (r) {
+      if (t) clearTimeout(t); if (!r.ok) throw new Error('status ' + r.status); return r.text();
+    }, function (e) { if (t) clearTimeout(t); if (n > 0) { msg.textContent = 'Still loading… one moment.'; return get(n - 1); } throw new Error('no answer'); });
+  }
+  get(2).then(function (html) {
     if (!html || html.length < 50) throw new Error('empty page');
     html = html.replace(/<body([^>]*)>/i, function (m) { return m + navBar(); });
     document.open(); document.write(html); document.close();
