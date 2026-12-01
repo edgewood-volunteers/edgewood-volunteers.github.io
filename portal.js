@@ -1703,8 +1703,15 @@
       on('#msop', 'change', msShift);
       on('#msadd', 'click', function () { msStand('', null, '', false); msTbd(); });
       on('#msgo', 'click', msSave); on('#mssend', 'click', msSend); on('#msdel', 'click', msDel);
-      var hit = -1; (r.games || []).forEach(function (g, i) { if (event && g.event.toLowerCase() === String(event).replace(/^hub:\s*/i, '').toLowerCase() && g.date === date) hit = i; });
-      if (hit >= 0) msLoad(r.games[hit]); else msNew();
+      // Opened from a roster or the games list: go straight to that game (names compared loosely; dates as yyyy-mm-dd).
+      var nm = function (x) { return String(x || '').replace(/^hub:\s*/i, '').toLowerCase().replace(/[^a-z0-9]+/g, ''); };
+      var dk = function (x) { var m = String(x || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/) || String(x || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        if (!m) return ''; return m[1].length === 4 ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2); };
+      var hit = -1, sameDay = []; (r.games || []).forEach(function (g, i) {
+        if (!event || dk(g.date) !== dk(date)) return; sameDay.push(i); if (nm(g.event) === nm(event)) hit = i; });
+      if (hit < 0 && sameDay.length === 1) hit = sameDay[0];
+      if (hit >= 0) msLoad(r.games[hit]);
+      else { msNew(); if (event) msMsg('Couldn\'t find ' + String(event).replace(/^hub:\s*/i, '') + ' ' + (date || '') + ' in the list. Pick it from "Open a Hub game".', 'err'); }
       if (flash) msQ('#msflash').textContent = flash;
     }).catch(adminFail);
   }
@@ -1846,31 +1853,39 @@
         msMsg('Saved layout "' + n + '". It is in Start from layout on every stand now.', 'ok');
       }).catch(function (e) { b.disabled = false; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); msMsg(e.message, 'err'); });
     };
-    (rows && rows.length ? rows : [{ name: 'Chair', count: 1, lead: true }, { name: 'Cashier', count: 2 }]).forEach(function (r) { msPos(list, r); });
+    (rows && rows.length ? rows : [{ name: 'Chair', count: 1, lead: true }, { name: 'Permit', count: 2, permit: true }, { name: 'Non-permit', count: 2 }]).forEach(function (r) { msPos(list, r); });
     if (!code && !quiet) c.focus();
     msSum(); return s;
   }
+  function msType(r) {   // Dec 2026: every position is Chair, Permit or Non-permit
+    var n = String(r.name || '').replace(/^\([^)]*\)\s*/, '').toLowerCase();
+    if (r.lead || /chair/.test(n)) return 'Chair';
+    if (/^non-?permit/.test(n)) return 'Non-permit';
+    if (r.permit || /^permit/.test(n)) return 'Permit';
+    return 'Non-permit';
+  }
   function msPos(list, r) {
     var p = document.createElement('div'); p.className = 'mspos';
-    p.innerHTML = '<div class="r1"><input class="n" list="mspl" maxlength="60" placeholder="Position" aria-label="Position"><input class="q" type="number" min="1" max="50" aria-label="People"><button class="msx px" title="Remove position">✕</button></div>' +
-      '<div class="r2"><label><input type="checkbox" class="pm"> Permit</label><label><input type="checkbox" class="ld"> Lead</label><label><input type="checkbox" class="df"> Own time</label></div>' +
+    p.innerHTML = '<div class="r1"><select class="n" aria-label="Position"><option>Chair</option><option>Permit</option><option>Non-permit</option></select><input class="q" type="number" min="1" max="50" aria-label="People"><button class="msx px" title="Remove position">✕</button></div>' +
+      '<div class="r2"><label class="pml"><input type="checkbox" class="pm"> Chair needs a permit</label><label><input type="checkbox" class="df"> Own time</label></div>' +
       '<div class="tm"><input type="time" class="ts"><span>to</span><input type="time" class="te"></div>';
     list.appendChild(p);
-    var n = p.querySelector('.n'), q = p.querySelector('.q'), ld = p.querySelector('.ld'), df = p.querySelector('.df'), ts = p.querySelector('.ts'), te = p.querySelector('.te');
-    n.value = r.name || ''; q.value = r.count || 1; p.querySelector('.pm').checked = !!r.permit; ld.checked = !!r.lead; df.checked = !!r.diff;
+    var n = p.querySelector('.n'), q = p.querySelector('.q'), pm = p.querySelector('.pm'), df = p.querySelector('.df'), ts = p.querySelector('.ts'), te = p.querySelector('.te');
+    var ty = msType(r);
+    n.value = ty; q.value = r.count || 1; pm.checked = ty === 'Chair' && !!r.permit; df.checked = !!r.diff;
+    var sync = function () { p.querySelector('.pml').style.display = n.value === 'Chair' ? '' : 'none'; };
+    sync();
     ts.value = r.start || msQ('#msop').value || ''; te.value = r.end || msQ('#mscl').value || '';
     if (r.diff) p.querySelector('.tm').classList.add('on');
-    ld.onchange = function () { if (ld.checked) list.querySelectorAll('.ld').forEach(function (x) { if (x !== ld) x.checked = false; }); };
     df.onchange = function () { p.querySelector('.tm').classList.toggle('on', df.checked); if (df.checked && !ts.value) { ts.value = msQ('#msop').value; te.value = msQ('#mscl').value; } };
-    n.onchange = function () { var hit = (MS.data.positions || []).filter(function (x) { return x.name.toLowerCase() === n.value.trim().toLowerCase(); })[0]; if (hit && hit.lead && !ld.checked) { ld.checked = true; ld.onchange(); } };
-    n.oninput = msSum; q.oninput = msSum;
+    n.onchange = function () { sync(); msSum(); }; q.oninput = msSum;
     p.querySelector('.px').onclick = function () { p.remove(); msSum(); };
     return p;
   }
   function msRows(list) {
     return msAll('.mspos', list).map(function (p) {
-      var d = p.querySelector('.df').checked;
-      return { name: p.querySelector('.n').value.trim(), count: Number(p.querySelector('.q').value) || 0, permit: p.querySelector('.pm').checked, lead: p.querySelector('.ld').checked,
+      var d = p.querySelector('.df').checked, ty = p.querySelector('.n').value;
+      return { name: ty, count: Number(p.querySelector('.q').value) || 0, permit: ty === 'Permit' || (ty === 'Chair' && p.querySelector('.pm').checked), lead: ty === 'Chair',
         diff: d, start: d ? p.querySelector('.ts').value : '', end: d ? p.querySelector('.te').value : '' };
     });
   }
