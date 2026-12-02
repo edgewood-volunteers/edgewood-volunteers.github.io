@@ -33,38 +33,44 @@ Notes for the game show on the open spots board: parking, where to check in, wha
 00:00:56.350 --> 00:01:00.063
 Each stand gets a short code, like 1W or SE.
 
-00:01:00.263 --> 00:01:04.445
-Start from layout fills in a saved set of positions. Here, Food.
+00:01:00.263 --> 00:01:03.335
+Start from layout fills in a saved set of positions.
 
-00:01:04.645 --> 00:01:13.925
-Each position has a name and how many people. Check Permit for alcohol spots, and Lead for the stand lead. Own time gives it a different start and end.
+00:01:03.535 --> 00:01:09.936
+Every position is one of three: Stand Lead, Permit, or Non-permit. Pick it here, with how many people.
 
-00:01:14.125 --> 00:01:19.660
-Add position adds another line. Save as layout keeps this stand for next time.
+00:01:10.136 --> 00:01:21.209
+Permit spots are for adults with an alcohol permit. Checking or unchecking Permit switches a line between Permit and Non-permit. Own time gives it a different start and end.
 
-00:01:20.510 --> 00:01:26.527
-Add stand for the next one. This beer kiosk came from the Beer kiosk layout, with permits checked.
+00:01:21.409 --> 00:01:29.310
+Add position adds another line, like a second shift with its own time. Save as layout keeps this stand for next time.
 
-00:01:26.727 --> 00:01:30.430
-The bottom shows the totals. Tap Create the game.
+00:01:30.160 --> 00:01:35.729
+On a Stand Lead, Permit means that lead needs an alcohol permit, like at this beer kiosk.
 
-00:01:31.280 --> 00:01:35.014
+00:01:35.929 --> 00:01:37.551
+Add stand for the next one.
+
+00:01:37.751 --> 00:01:43.990
+The bottom shows the totals. Tap Create the game, or Save changes on a game you opened.
+
+00:01:44.840 --> 00:01:48.574
 Saved. It tells you how many positions and seats were created.
 
-00:01:35.214 --> 00:01:41.010
+00:01:48.774 --> 00:01:54.570
 The game stays open, so you can keep editing. Sign-up opens at the time you set.
 
-00:01:41.860 --> 00:01:49.190
-Editing a game people already signed up for: here, SE Concessions Permit was cut to one, then saved.
+00:01:55.420 --> 00:02:01.890
+Editing a game people already signed up for: here, SE Permit was cut to one, then saved.
 
-00:01:50.040 --> 00:01:59.150
+00:02:02.740 --> 00:02:11.850
 The Hub won't strand anyone. A position can grow, but it can't go below the people on it. The name and date can't change once anyone signs up.
 
-00:01:59.350 --> 00:02:06.810
+00:02:12.050 --> 00:02:19.510
 New times are saved and the people on those shifts get one update email. Send updates now sends it right away.
 
-00:02:07.660 --> 00:02:19.380
+00:02:20.360 --> 00:02:32.080
 Delete this game works only before anyone signs up, and it takes a second tap. To call off a game people signed up for, use Cancel a stand or game. That's part fifteen.
 
-00:02:20.230 --> 00:02:26.090
+00:02:32.930 --> 00:02:38.790
 On a Hub game's roster, Edit stands and times opens this same form for that game.

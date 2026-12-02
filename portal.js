@@ -2120,13 +2120,13 @@
     }).catch(adminFail);
   }
   var ROSTER = null;
-  var CROWN = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F5B700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 18h18l-2-10-5 4-2-6-2 6-5-4z"/></svg>';
+  function crown_() { return '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F5B700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 18h18l-2-10-5 4-2-6-2 6-5-4z"/></svg>'; }   // a function, not a var: hoisted, so it is never undefined
   /** The Chair line on the admin roster: a gold card per chair, or a dashed "No chair yet" card with + Add chair. */
   function rosterChair(st, p) {
     var edit = !st.canceled && adminLevel() >= 2, o = '', meta = esc(p.time) + (p.permit ? ' · permit' : '');
     var op = function (k, label, x) { return '<button class="btn sm rop" data-op="' + k + '" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (k === 'time' ? ' data-task="' + esc(p.task) + '"' : '') + '>' + label + '</button>'; };
     p.people.forEach(function (x) {
-      o += '<div style="border:2px solid #F5B700;background:#FEF3C7;border-radius:12px;padding:12px 14px;margin:10px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">' + CROWN +
+      o += '<div style="border:2px solid #F5B700;background:#FEF3C7;border-radius:12px;padding:12px 14px;margin:10px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">' + crown_() +
         '<span style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px"><span class="small" style="color:#b45309;font-weight:bold;letter-spacing:.06em">STAND LEAD</span>' +
         '<span style="font-size:1.35em;font-weight:bold">' + esc(x.name) + (x.minor ? ' <span class="small muted">(minor)</span>' : '') + '</span>' +
         '<span class="small">' + (x.phone ? '<a href="' + telLink(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + meta + (x.hand ? ' · handing off to ' + esc(x.hand) : '') + '</span>' +
