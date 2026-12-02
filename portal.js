@@ -127,7 +127,8 @@
       H + '[style*="background:#FEF3C7"],' + H + '[style*="background:#fef3c7"]{background:#3A2E0A !important;color:#FCD98A !important}',
       H + '[style*="#e5e7eb"],' + H + '[style*="#e2e8f0"],' + H + '[style*="#e6ebf1"],' + H + '[style*="#eef2f6"],' + H + '[style*="#d6dde6"],' + H + '[style*="#c7d2fe"],' + H + '[style*="#e0b4a8"]{border-color:#2B3A55 !important}',
       H + '[style*="color:#b45309"],' + H + '[style*="color:#B45309"]{color:#FBBF24 !important}' + H + '[style*="color:#15803d"],' + H + '[style*="color:#1e7e34"]{color:#4ADE80 !important}',
-      H + '[style*="color:#b91c1c"]{color:#F87171 !important;border-color:#F87171 !important}'
+      H + '[style*="color:#b91c1c"]{color:#F87171 !important;border-color:#F87171 !important}',
+      H + '[style*="background:#DCFCE7"]{background:#14361F !important;color:#BBF7D0 !important}'
     ].join('\n');
     var st = document.createElement('style'); st.id = 'hubdarkcss'; st.textContent = c; document.head.appendChild(st);
     var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -237,6 +238,14 @@
   function dropEntry(id) { store(KEY, codes().filter(function (x) { return x.id !== id; })); if (store(ACTIVE) === id) store(ACTIVE, (codes()[0] || {}).id || null); }
   function activeEntry() { var a = store(ACTIVE), list = codes(); return list.filter(function (x) { return x.id === a; })[0] || list[0] || null; }
   function activeCode() { var e = activeEntry(); return e && e.code ? e.code : null; }
+  /** Dec 2 (Nick): a lead's quick stand stats: green Full, or what is still open. */
+  function fillHtml(f) {
+    if (!f || !f.q) return '';
+    if (!f.open.length) return '<br><span class="pill" style="background:#DCFCE7;color:#14532D;font-weight:bold;display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:13px;line-height:1.3;height:auto">Full · ' + f.f + ' of ' + f.q + '</span>';
+    var n = f.open.reduce(function (a, o) { return a + o.n; }, 0);
+    return '<br><span class="pill" style="background:#FEF3C7;color:#78350F;font-weight:bold;display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:13px;line-height:1.3;height:auto">' + n + ' open · ' + f.f + ' of ' + f.q + ' filled</span>' +
+      '<br><span class="small">Still open: ' + f.open.map(function (o) { return o.n + ' ' + esc(o.pos); }).join(' · ') + '</span>';
+  }
   function reqOf(e) { return e.code ? { code: e.code } : { email: e.email, personId: e.personId }; }
   /** Links the Hub builds point at the web app until Public site URL is set; keep people on this site. */
   function toSite(u) {
@@ -299,7 +308,18 @@
       document.body.appendChild(el);
     } else if (!w.__hubBusyN && el) el.parentNode.removeChild(el);
   }
-  function h(html) { root.innerHTML = html; window.scrollTo(0, 0); packCols(); if (typeof wireFooter === 'function') wireFooter(); }
+  function h(html) { root.innerHTML = html; window.scrollTo(0, 0); packCols(); if (typeof wireFooter === 'function') wireFooter(); backTrap(); }
+  /** Dec 2 (Nick): the phone's / browser's Back does what our ← Back button does. A page with a Back button keeps one extra
+   *  history entry; pressing the browser's Back pops it and we tap our own Back button instead of leaving the site. */
+  function backSel() { return '#back,#rback,#fback,#gback,#mback,#msback,#tback'; }
+  function backTrap() { try { if (!window.__hubTrap && root.querySelector(backSel())) { history.pushState({ hubTrap: 1 }, '', location.href); window.__hubTrap = true; } } catch (e) {} }
+  window.addEventListener('popstate', function () {
+    if (!window.__hubTrap) return;
+    window.__hubTrap = false;
+    var b = root.querySelector(backSel());
+    if (b) b.click();          // same as our Back; if that page has a Back too, backTrap() sets the next entry
+    else history.back();       // nothing to go back to inside the Hub: leave, as the browser would have
+  });
   /** Nov 14 (Nick): on wide screens, stack the cards in two columns with no gaps (each card goes under the shorter column,
    *  in page order). Wide cards still span both columns. Phones keep the single column. */
   function packCols() {
@@ -703,7 +723,8 @@
       out += '<div class="shift">' + (nd ? '<div class="dtile"><div class="dw">' + ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][nd.getDay()] + '</div><div class="dd">' + nd.getDate() + '</div></div>' : '') +
         '<div><div class="ev">' + esc(next.event || next.date) + '</div><div class="ev-sub">' + esc(nd ? next.date : '') + (nd && next.stand ? ' · ' : '') + esc(next.stand || '') + '</div>' +
         (next.start ? '<div class="ev-sub">' + esc(next.start) + (next.end ? ' – ' + esc(next.end) : '') + '</div>' : '') + '</div></div>';
-      if (next.youLead) out += '<div class="lead"><span><b>You\'re the stand lead.</b></span></div>';
+      if (next.moved) out += '<div class="note" style="background:#fef3c7;color:#7c2d12;border-radius:8px;padding:8px 10px;margin-top:8px"><b>Stand moved:</b> was ' + esc(next.moved.from) + ', now <b>' + esc(next.moved.to) + '</b>. Same shift, just report to ' + esc(next.moved.to) + '.</div>';   // Dec 2: stand renamed (59)
+      if (next.youLead) out += '<div class="lead"><span><b>' + (next.youCoLead ? 'You\'re the co-lead' + (next.lead ? ' with ' + esc(next.lead) : '') + '.' : 'You\'re the stand lead.') + '</b>' + fillHtml(next.fill) + '</span></div>';
       else if (next.lead) {
         out += '<div class="lead"><span><span class="muted small">Stand lead</span><br><b>' + esc(next.lead) + '</b></span>';
         if (next.leadPhone) out += '<span class="acts"><a class="light" href="' + telLink(next.leadPhone) + '">Call</a><a href="' + telLink(next.leadPhone, 'sms', hiText(next.lead, meName(d), ', on your ' + (next.stand || 'stand') + ' crew for ' + (next.date || 'the game'))) + '">Text</a></span>';
@@ -713,7 +734,7 @@
       if (sh.callH && next.youLead) out += '<div class="note">Your crew calls or texts you if they\'re running late within ' + esc(sh.callH) + ' hours of the shift. Can\'t make it yourself? Contact the IU liaison right away. Please clock in no more than ' + esc(sh.early || 15) + ' minutes early.</div>';   // Dec 1 (Nick): the lead isn't told to call the lead
       else if (sh.callH) out += '<div class="note">Running late or can\'t make it within ' + esc(sh.callH) + ' hours of your shift? Call or text your stand lead. Please clock in no more than ' + esc(sh.early || 15) + ' minutes early.</div>';
     }
-    if (next && next.key && !asAdmin) out += '<button class="btn' + (next.youLead ? ' primary' : '') + '" id="nextman">' + (next.youLead ? 'My crew: stand roster, call or text' : 'Who\'s on my stand · hand off · can\'t make it') + '</button>';   // Dec 1 (Nick): leads get a roster button
+    if (next && next.key && !asAdmin) out += '<button class="btn' + (next.youLead ? ' primary' : '') + '" id="nextman">' + (next.youLead ? 'My crew: stand roster, call or text' : 'Who\'s on my stand · hand off · drop') + '</button>';   // Dec 1 (Nick): leads get a roster button
     if (up.length || (sh.rows || []).length) out += '<button class="btn" id="cal">' + ICON.cal + 'See all my shifts (' + up.length + ' upcoming)</button>';
     out += '</div>';
 
@@ -888,10 +909,10 @@
     }
     h((asAdmin ? adminBar(state.adminData) : header(d.me.first, d.isAdmin)) +
       '<div class="card calcard"><div class="row"><button class="btn sm" id="back">← Back</button><b>My shifts</b>' + seg + '</div>' +
-      (asList ? listHtml + '<p class="small muted">Tap a shift for details.</p>' :
+      (asList ? '<div id="det"></div>' + listHtml + '<p class="small muted">Tap a shift for details.</p>' :
       '<div class="row"><button class="btn sm" id="prev">‹</button><b>' + esc(name) + '</b><button class="btn sm" id="next">›</button></div>' +
       '<div class="cal"><div class="wd">Sun</div><div class="wd">Mon</div><div class="wd">Tue</div><div class="wd">Wed</div><div class="wd">Thu</div><div class="wd">Fri</div><div class="wd">Sat</div>' + cells + '</div>' +
-      '<p class="small muted">Blue = upcoming · grey = worked. Tap a shift for details.</p>') + '<div id="det"></div></div>' + footer());
+      '<p class="small muted">Blue = upcoming · grey = worked. Tap a shift for details.</p><div id="det"></div>') + '</div>' + footer());
     on('#vcal', 'click', function () { try { localStorage.setItem('hubCalView', 'cal'); } catch (e) {} calendar(d, asAdmin); });
     on('#vlist', 'click', function () { try { localStorage.setItem('hubCalView', 'list'); } catch (e) {} calendar(d, asAdmin); });
     if (!asAdmin) wireHeader(); else wireAdminBar();
@@ -918,7 +939,7 @@
           (x.reqNote ? '<div class="small">' + esc(x.reqNote) + '</div>' : '') + '<div class="small">Until it\'s approved you\'re on ' + esc(x.slotStart) + '–' + esc(x.slotEnd) + '.</div><button class="btn sm" id="xreqno" style="margin-top:6px">Withdraw request</button><p class="err" id="xreqmsg"></p></div>'
         : '<div id="xreq" style="margin-top:6px"><button class="btn sm" id="xreqgo">' + (x.custom ? 'Ask for a different time' : 'Request a different time') + '</button></div>';
       if (act) o += '<div id="crew" class="small muted" style="margin-top:10px">Loading who\'s working…</div>';
-      var det = document.getElementById('det'); det.innerHTML = o + '</div>'; det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      var det = document.getElementById('det'); det.innerHTML = o + '</div>'; det.scrollIntoView({ behavior: 'smooth', block: asList ? 'start' : 'nearest' });
       if (!act) return;
       var me = activeEntry(), rq = function (b) { return Object.assign(reqOf(me), b); };
       var loadCrew = function () { call('myCrew', rq({ key: x.key })).then(function (r) { var c = document.getElementById('crew'); if (c) { c.className = ''; c.innerHTML = crewHtml(r); wireCrew(r, x.key, rq, loadCrew); } })
@@ -1001,10 +1022,25 @@
           '<div class="small muted">' + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div></span>' +
           (r.lead && !c.me && c.phone ? '<span class="acts" style="display:flex;gap:4px;align-self:center;flex-shrink:0"><a class="btn sm" style="height:auto" href="' + telLink(c.phone) + '">Call</a><a class="btn sm" href="' + telLink(c.phone, 'sms', hiText(c.first + (c.parent ? '\'s parent' : ''), r.me, ', your stand lead for ' + r.stand + ' on ' + r.date)) + '" style="height:auto">Text</a></span>' : '') + '</div>';
       });
+      // Dec 2 (Nick): open spots on the stand, so the crew can see what's left; leads can send an invite to fill one.
+      if (r.fill && r.fill.open && r.fill.open.length) {
+        o += '<div style="margin-top:10px"><b>Still open</b> <span class="small muted">(' + r.fill.f + ' of ' + r.fill.q + ' filled)</span>' + r.fill.open.map(function (s, i) {
+          return '<div class="hrow" style="align-items:center"><span><b style="color:#b45309">' + s.n + ' open</b> · ' + esc(s.pos) + '<div class="small muted">' + esc(s.time) + (s.permit ? ' · alcohol permit' : s.lead ? '' : ' · adults or students') + '</div></span>' +
+            (r.lead ? '<a class="btn sm crinv" href="#" data-i="' + i + '" style="flex-shrink:0">Invite</a>' : '') + '</div>';
+        }).join('') + (r.lead ? '<p class="small muted" style="margin:4px 0 0">Invite opens a text (or your share menu) with a link to this game. They still sign up themselves, with their own paperwork.</p>' : '') + '</div>';
+      } else if (r.fill && r.fill.q) o += '<p class="small" style="margin-top:10px"><span class="pill" style="background:#DCFCE7;color:#14532D;font-weight:bold">Full · ' + r.fill.f + ' of ' + r.fill.q + '</span></p>';
+      if (r.leadLocked) o += '<p class="small" style="border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:8px 10px;margin-top:10px"><b>You\'re the ' + (r.coLeadMe ? 'co-lead' : 'lead') + ' here.</b> To see phone numbers, Call / Text and the co-lead picker, sign in with your volunteer code or with Google (this phone is signed in by email only). <a href="#" id="crgetcode">Email me my code</a></p>';
       if (r.lead && r.crew.some(function (c) { return !c.me && !c.phone; })) o += '<p class="small err">No phone on file: ' + r.crew.filter(function (c) { return !c.me && !c.phone; }).map(function (c) { return esc(c.name); }).join(', ') + '</p>';
       return o + '</div>';
     }
     function wireCrew(r, myKey, rq, reload) {
+      on('.crinv', 'click', function (e) {
+        e.preventDefault(); var s = r.fill.open[+this.getAttribute('data-i')], url = toSite(r.link);
+        var msg = 'Hi! We still need ' + s.n + ' ' + s.pos + (s.n > 1 ? ' spots' : '') + ' at ' + r.stand + ' for ' + r.game + ' on ' + r.date + (s.time && !/TBD/.test(s.time) ? ' (' + s.time + ')' : '') + '. Want to work it with us? Grab a spot here: ' + url;
+        if (navigator.share) { navigator.share({ text: msg }).catch(function () {}); return; }
+        location.href = smsHref([], msg);
+      });
+      on('#crgetcode', 'click', function (e) { e.preventDefault(); codeEmail((activeEntry() || {}).email || ''); });
       on('#crewtxt', 'click', function () { this.href = smsHref(r.__nums, 'Hi, this is ' + r.me + ', your ' + (r.coLeadMe ? 'co-lead' : 'stand lead') + ' for ' + r.stand + ' at ' + r.game + ' on ' + r.date + '. '); });
       var cs = document.getElementById('cosel'), cg = document.getElementById('cogo'), was = cs ? cs.value : '';
       if (cs) cs.onchange = function () { cg.style.display = cs.value === was ? 'none' : ''; cg.textContent = cs.value ? 'Save' : 'Remove co-lead'; };
@@ -2011,6 +2047,21 @@
       on('#glance', 'click', function () { toolGlance(); });
     }).catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); el.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
   }
+  // ---------- Dec 2 (59): a renamed (moved) stand. Text the crew from the admin's own phone, one text per number (household once).
+  function glMoveText(g, m, p, me) {
+    return 'Hi ' + p.names.join(' and ') + ', this is ' + (me || 'the Edgewood Volunteer Hub') + ' with Edgewood Concessions Volunteers. Heads up for ' + g.name + ' ' + g.day +
+      ': your stand moved from ' + m.from + ' to ' + m.code + '. Same shift' + (m.start ? ' (' + m.start + ')' : '') + ', just report to ' + m.code + '. Thanks!';
+  }
+  function glMoves(g, i) {
+    return (g.moves || []).map(function (m, mi) {
+      var n = m.people.length;
+      return '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#7c2d12"><b>' + esc(m.code) + ' was ' + esc(m.from) + '</b> · ' +
+        (n ? (m.left ? m.left + ' of ' + n + ' number' + (n === 1 ? '' : 's') + ' still to text' : 'everyone texted') : 'nobody to text') +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' + m.people.map(function (p, pi) {
+          return '<button class="btn sm' + (p.texted ? '' : ' primary') + ' glmt" data-i="' + i + '" data-m="' + mi + '" data-p="' + pi + '">' + (p.texted ? '✓ ' : 'Text ') + esc(p.names.join(' & ')) + '</button>';
+        }).join('') + '</div>' + (m.noPhone.length ? '<div class="small">No phone on file: ' + esc(m.noPhone.join(', ')) + '</div>' : '') + '</div>';
+    }).join('');
+  }
   // ---------- admin: all Hub games at a glance (Nov 29): chairs / permit / non-permit fill, stands, lock toggle
   function toolGlance(flash) {
     adminUrl({ tool: 'glance' }); state.page = 'Portal admin glance'; spinner('Loading games…');
@@ -2038,11 +2089,43 @@
           '<button class="btn sm glr" data-i="' + i + '">Roster</button>' + (can ? '<button class="btn sm gle" data-i="' + i + '">Edit stands</button>' : '') + '</span></div>' +
           '<div style="margin-top:6px">' + pill('Stand leads', g.cats.chair) + pill('Permit', g.cats.permit) + pill('Non-permit', g.cats.non) + pill('Total', { f: g.f, q: g.q }) + '</div>' +
           '<div class="small muted">' + g.stands.map(function (st) { return esc(st.code) + ' ' + st.f + '/' + st.q; }).join(' · ') + (g.canceled ? ' · ' + g.canceled + ' stand(s) canceled' : '') +
-          '</div></div>';
+          '</div>' + glMoves(g, i) + (can && g.stands.length ? '<div style="margin-top:6px"><button class="btn sm glrn" data-i="' + i + '">Rename a stand</button><div class="glrnbox" id="glrn' + i + '"></div></div>' : '') + '</div>';
       });
       h(o + footer()); wireAdminBar();
       on('#gback', 'click', adminSearch);
       on('.glr', 'click', function () { var g = r.games[+this.getAttribute('data-i')]; adminRoster(g.src, g.date); });
+      on('.glmt', 'click', function () {
+        var b = this, g = r.games[+b.getAttribute('data-i')], m = g.moves[+b.getAttribute('data-m')], p = m.people[+b.getAttribute('data-p')], body = glMoveText(g, m, p, r.me);
+        call('adminStandMoveTexted', adminReq({ src: g.src, date: g.date, code: m.code, phone: p.phone })).catch(function () {});   // best effort: marks the number done
+        p.texted = 'now'; b.className = 'btn sm glmt'; b.textContent = '✓ ' + p.names.join(' & ');
+        if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) { location.href = smsHref([p.phone], body); return; }
+        var box = document.getElementById('glmsg'); if (box) { box.className = 'small'; box.innerHTML = 'On a phone this opens Messages. Text <b>' + esc(prettyPhone(p.phone)) + '</b>:<br><textarea rows="4" readonly style="width:100%">' + esc(body) + '</textarea>'; window.scrollTo(0, 0); }
+      });
+      on('.glrn', 'click', function () {
+        var i = +this.getAttribute('data-i'), g = r.games[i], box = document.getElementById('glrn' + i);
+        if (box.innerHTML) { box.innerHTML = ''; return; }
+        box.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-top:6px"><label class="small">Stand<select id="glrf' + i + '">' + g.stands.map(function (st) { return '<option>' + esc(st.code) + '</option>'; }).join('') + '</select></label>' +
+          '<label class="small">New code<input id="glrt' + i + '" maxlength="6" style="width:6em;text-transform:uppercase" placeholder="1E"></label><button class="btn sm" id="glrp' + i + '">Preview</button></div>' +
+          '<p class="small" id="glrm' + i + '">Everyone on the stand keeps their spot, and stand sheet links already sent keep working. Not allowed once time was turned in for it.</p>';
+        var msg = function (t, cls) { var m = document.getElementById('glrm' + i); m.className = 'small' + (cls ? ' ' + cls : ''); m.innerHTML = t; };
+        on('#glrp' + i, 'click', function () {
+          var b = this, from = document.getElementById('glrf' + i).value, to = document.getElementById('glrt' + i).value.trim().toUpperCase();
+          var req = { src: g.src, date: g.date, from: from, to: to };
+          if (b.getAttribute('data-armed') === '1') {
+            b.disabled = true; b.textContent = 'Renaming…';
+            call('adminStandRename', adminReq(req)).then(function (x) { toolGlance(x.msg); })
+              .catch(function (e) { b.disabled = false; b.removeAttribute('data-armed'); b.textContent = 'Preview'; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); msg(esc(e.message), 'err'); });
+            return;
+          }
+          b.disabled = true; msg('Checking…');
+          call('adminStandRename', adminReq(Object.assign({ dry: true }, req))).then(function (x) {
+            b.disabled = false; b.setAttribute('data-armed', '1'); b.textContent = 'Tap again: rename ' + from + ' to ' + to;
+            msg(esc(x.msg) + (x.people && x.people.length ? '<br>You\'ll text them after: ' + esc(x.people.join(', ')) : ''));
+          }).catch(function (e) { b.disabled = false; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); msg(esc(e.message), 'err'); });
+        });
+        on('#glrt' + i, 'input', function () { var b = document.getElementById('glrp' + i); b.removeAttribute('data-armed'); b.textContent = 'Preview'; });
+        on('#glrf' + i, 'change', function () { var b = document.getElementById('glrp' + i); b.removeAttribute('data-armed'); b.textContent = 'Preview'; });
+      });
       on('.gle', 'click', function () { var g = r.games[+this.getAttribute('data-i')]; state.canManage = true; adminManage(g.src.replace(/^hub:\s*/i, ''), g.date); });
       on('.glk', 'click', function () {
         var b = this, g = r.games[+b.getAttribute('data-i')], st = b.getAttribute('data-st');
