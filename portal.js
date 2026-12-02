@@ -125,6 +125,9 @@
       H + '[style*="background:#fff;"],' + H + '[style*="background:#fff\\""],' + H + '[style*="background:#eef3fb"],' + H + '[style*="background:#eef2ff"],' + H + '[style*="background:#f8fafc"]{background:#0F1726 !important}',
       H + '[style*="background:#fff6f3"]{background:#2A1416 !important;border-color:#7F1D1D !important}',
       H + '[style*="background:#FEF3C7"],' + H + '[style*="background:#fef3c7"]{background:#3A2E0A !important;color:#FCD98A !important}',
+      // Dec 2 (Nick's screenshot): lead crew page, time requests card (#fffbeb) stayed cream with light text; co-lead hint (#4b5563) was gray on brown
+      H + '[style*="background:#fffbeb"]{background:#2A220C !important;color:#F1E3B8 !important;border-color:#7A5B0F !important}' + H + '[style*="border-top:1px solid #fde68a"]{border-color:#7A5B0F !important}',
+      H + '[style*="color:#4b5563"]{color:#CBD5E1 !important}',
       H + '[style*="#e5e7eb"],' + H + '[style*="#e2e8f0"],' + H + '[style*="#e6ebf1"],' + H + '[style*="#eef2f6"],' + H + '[style*="#d6dde6"],' + H + '[style*="#c7d2fe"],' + H + '[style*="#e0b4a8"]{border-color:#2B3A55 !important}',
       H + '[style*="color:#b45309"],' + H + '[style*="color:#B45309"]{color:#FBBF24 !important}' + H + '[style*="color:#15803d"],' + H + '[style*="color:#1e7e34"]{color:#4ADE80 !important}',
       H + '[style*="color:#b91c1c"]{color:#F87171 !important;border-color:#F87171 !important}',
