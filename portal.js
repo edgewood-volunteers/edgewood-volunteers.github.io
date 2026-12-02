@@ -663,6 +663,7 @@
   }
 
   function renderHome(d, asAdmin) {
+    state.crewKey = null;   // leaving the My crew screen
     var me = d.me, sh = d.shifts || {}, up = sh.upcoming || [], next = up[0];
     state.page = asAdmin ? 'Portal admin view' : d.limited ? 'Portal (email)' : 'Portal (code)';
     var out = (asAdmin ? adminBar(d) : header(me.first, d.isAdmin)) + '<div class="cols">';
@@ -803,7 +804,7 @@
     h(out);
     if (!asAdmin) wireHeader(); else { wireAdminBar(); toolPersonWire(d.adminView || {}); }
     on('#cal', 'click', function () { calendar(d, asAdmin); });
-    on('#nextman', 'click', function () { var nt = new Date(next.t); state.cal = new Date(nt.getFullYear(), nt.getMonth(), 1); state.calOpen = next.key; calendar(d, asAdmin); });
+    on('#nextman', 'click', function () { var nt = new Date(next.t); state.cal = new Date(nt.getFullYear(), nt.getMonth(), 1); state.crewKey = next.key; calendar(d, asAdmin); });   // Dec 2 (Nick): My crew is its own screen
     on('#hist', 'click', function () { history_(d, asAdmin); });
     on('#manage', 'click', function (e) { e.preventDefault(); manageDevice(d); });
     if (!asAdmin) { a2hsWire(); gLinkWire(); }
@@ -906,6 +907,18 @@
           (i.up ? (x.start ? ' · ' + esc(x.start) + (x.end ? '–' + esc(x.end) : '') : '') : ' · ' + esc(String(x.hours || 0)) + ' h') + '</span></button>'; };
       listHtml = '<h3 style="margin:10px 0 4px">Upcoming (' + ups.length + ')</h3>' + (ups.length ? ups.map(li).join('') : '<p class="small muted">No upcoming shifts.</p>') +
         (past.length ? '<h3 style="margin:14px 0 4px">Worked</h3>' + past.slice(0, 20).map(li).join('') + (past.length > 20 ? '<p class="small muted">Showing the last 20.</p>' : '') : '');
+    }
+    var crewIt = state.crewKey ? items.filter(function (i) { return i.up && i.x.key === state.crewKey; })[0] : null;
+    if (state.crewKey && !crewIt) state.crewKey = null;   // the shift is gone (dropped / handed off): show My shifts
+    if (crewIt) {   // Dec 2 (Nick): My crew / my next shift on its own screen, not under the shifts list
+      h((asAdmin ? adminBar(state.adminData) : header(d.me.first, d.isAdmin)) +
+        '<div class="card calcard"><div class="row"><button class="btn sm" id="back">← Back</button><b>' + (crewIt.x.youLead ? 'My crew' : 'My shift') + '</b><span></span></div><div id="det"></div>' +
+        '<button class="btn" id="allsh" style="margin-top:10px">See all my shifts</button></div>' + footer());
+      if (!asAdmin) wireHeader(); else wireAdminBar();
+      on('#back', 'click', function () { state.cal = null; renderHome(d, asAdmin); });
+      on('#allsh', 'click', function () { state.crewKey = null; calendar(d, asAdmin); });
+      showDet(crewIt);
+      return;
     }
     h((asAdmin ? adminBar(state.adminData) : header(d.me.first, d.isAdmin)) +
       '<div class="card calcard"><div class="row"><button class="btn sm" id="back">← Back</button><b>My shifts</b>' + seg + '</div>' +
