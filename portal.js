@@ -1853,41 +1853,41 @@
         msMsg('Saved layout "' + n + '". It is in Start from layout on every stand now.', 'ok');
       }).catch(function (e) { b.disabled = false; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); msMsg(e.message, 'err'); });
     };
-    (rows && rows.length ? rows : [{ name: 'Chair', count: 1, lead: true }, { name: 'Permit', count: 2, permit: true }, { name: 'Non-permit', count: 2 }]).forEach(function (r) { msPos(list, r); });
+    (rows && rows.length ? rows : [{ name: 'Stand Lead', count: 1, lead: true }, { name: 'Permit', count: 2, permit: true }, { name: 'Non-permit', count: 2 }]).forEach(function (r) { msPos(list, r); });
     if (!code && !quiet) c.focus();
     msSum(); return s;
   }
-  function msType(r) {   // Dec 2026: every position is Chair, Permit or Non-permit
+  function msType(r) {   // Dec 2026: every position is Stand Lead, Permit or Non-permit
     var n = String(r.name || '').replace(/^\([^)]*\)\s*/, '').toLowerCase();
-    if (r.lead || /chair/.test(n)) return 'Chair';
+    if (r.lead || /chair|stand\s*lead/.test(n)) return 'Stand Lead';
     if (/^non-?permit/.test(n)) return 'Non-permit';
     if (r.permit || /^permit/.test(n)) return 'Permit';
     return 'Non-permit';
   }
   function msPos(list, r) {
     var p = document.createElement('div'); p.className = 'mspos';
-    p.innerHTML = '<div class="r1"><select class="n" aria-label="Position"><option>Chair</option><option>Permit</option><option>Non-permit</option></select><input class="q" type="number" min="1" max="50" aria-label="People"><button class="msx px" title="Remove position">✕</button></div>' +
+    p.innerHTML = '<div class="r1"><select class="n" aria-label="Position"><option>Stand Lead</option><option>Permit</option><option>Non-permit</option></select><input class="q" type="number" min="1" max="50" aria-label="People"><button class="msx px" title="Remove position">✕</button></div>' +
       '<div class="r2"><label class="pml"><input type="checkbox" class="pm"> Permit</label><label><input type="checkbox" class="df"> Own time</label></div>' +
       '<div class="tm"><input type="time" class="ts"><span>to</span><input type="time" class="te"></div>';
     list.appendChild(p);
     var n = p.querySelector('.n'), q = p.querySelector('.q'), pm = p.querySelector('.pm'), df = p.querySelector('.df'), ts = p.querySelector('.ts'), te = p.querySelector('.te');
     var ty = msType(r);
-    n.value = ty; q.value = r.count || 1; pm.checked = ty === 'Permit' || (ty === 'Chair' && !!r.permit); df.checked = !!r.diff;
-    // Permit box: on a Chair it means "this chair needs a permit"; otherwise it flips the line between Permit and Non-permit.
-    var sync = function () { p.querySelector('.pml').title = n.value === 'Chair' ? 'This chair needs an alcohol permit' : 'Alcohol permit spot'; };
+    n.value = ty; q.value = r.count || 1; pm.checked = ty === 'Permit' || (ty === 'Stand Lead' && !!r.permit); df.checked = !!r.diff;
+    // Permit box: on a Stand Lead it means "this lead needs a permit"; otherwise it flips the line between Permit and Non-permit.
+    var sync = function () { p.querySelector('.pml').title = n.value === 'Stand Lead' ? 'This stand lead needs an alcohol permit' : 'Alcohol permit spot'; };
     sync();
-    pm.onchange = function () { if (n.value !== 'Chair') { n.value = pm.checked ? 'Permit' : 'Non-permit'; sync(); msSum(); } };
+    pm.onchange = function () { if (n.value !== 'Stand Lead') { n.value = pm.checked ? 'Permit' : 'Non-permit'; sync(); msSum(); } };
     ts.value = r.start || msQ('#msop').value || ''; te.value = r.end || msQ('#mscl').value || '';
     if (r.diff) p.querySelector('.tm').classList.add('on');
     df.onchange = function () { p.querySelector('.tm').classList.toggle('on', df.checked); if (df.checked && !ts.value) { ts.value = msQ('#msop').value; te.value = msQ('#mscl').value; } };
-    n.onchange = function () { if (n.value !== 'Chair') pm.checked = n.value === 'Permit'; sync(); msSum(); }; q.oninput = msSum;
+    n.onchange = function () { if (n.value !== 'Stand Lead') pm.checked = n.value === 'Permit'; sync(); msSum(); }; q.oninput = msSum;
     p.querySelector('.px').onclick = function () { p.remove(); msSum(); };
     return p;
   }
   function msRows(list) {
     return msAll('.mspos', list).map(function (p) {
       var d = p.querySelector('.df').checked, ty = p.querySelector('.n').value;
-      return { name: ty, count: Number(p.querySelector('.q').value) || 0, permit: ty === 'Permit' || (ty === 'Chair' && p.querySelector('.pm').checked), lead: ty === 'Chair',
+      return { name: ty, count: Number(p.querySelector('.q').value) || 0, permit: ty === 'Permit' || (ty === 'Stand Lead' && p.querySelector('.pm').checked), lead: ty === 'Stand Lead',
         diff: d, start: d ? p.querySelector('.ts').value : '', end: d ? p.querySelector('.te').value : '' };
     });
   }
@@ -1976,14 +1976,14 @@
       r.games.forEach(function (g) { var o = g.q - g.f; open += o; if (o > 0) need++; });
       var o = adminBar() + '<div class="card wide"><div class="row"><button class="btn sm" id="gback">← Back</button><b>All games at a glance</b><span class="small muted">' + r.games.length + ' games · ' + open + ' open spots · ' + need + ' need help</span></div>' +
         (flash ? '<p style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<p class="err" id="glmsg"></p>' +
-        '<p class="small muted" style="margin:6px 0 0">Chairs = stand leads. Permit = alcohol-permit spots. Locked = no new sign-ups or self-cancels (hand-offs and admins still work).' + (can ? '' : ' Locking needs a Manager or Full admin.') + '</p></div>';
+        '<p class="small muted" style="margin:6px 0 0">Permit = alcohol-permit spots. Locked = no new sign-ups or self-cancels (hand-offs and admins still work).' + (can ? '' : ' Locking needs a Manager or Full admin.') + '</p></div>';
       if (!r.games.length) o += '<div class="card"><p class="muted">No upcoming Hub games.</p></div>';
       r.games.forEach(function (g, i) {
         o += '<div class="card wide"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>' + esc(g.day) + ' · ' + esc(g.name) + '</b> ' + stTag(g) + '</span>' +
           '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (can ? '<button class="btn sm glk" data-i="' + i + '" data-st="' + (g.state === 'locked' ? 'Open' : 'Locked') + '">' + (g.state === 'locked' ? 'Unlock' : 'Lock') + '</button>' +
           (g.status !== 'Auto' ? '<button class="btn sm glk" data-i="' + i + '" data-st="Auto" title="Follow the game\'s open and lock times again">Back to auto</button>' : '') : '') +
           '<button class="btn sm glr" data-i="' + i + '">Roster</button>' + (can ? '<button class="btn sm gle" data-i="' + i + '">Edit stands</button>' : '') + '</span></div>' +
-          '<div style="margin-top:6px">' + pill('Chairs', g.cats.chair) + pill('Permit', g.cats.permit) + pill('Non-permit', g.cats.non) + pill('Total', { f: g.f, q: g.q }) + '</div>' +
+          '<div style="margin-top:6px">' + pill('Stand leads', g.cats.chair) + pill('Permit', g.cats.permit) + pill('Non-permit', g.cats.non) + pill('Total', { f: g.f, q: g.q }) + '</div>' +
           '<div class="small muted">' + g.stands.map(function (st) { return esc(st.code) + ' ' + st.f + '/' + st.q; }).join(' · ') + (g.canceled ? ' · ' + g.canceled + ' stand(s) canceled' : '') +
           (g.state !== 'locked' && g.lockAt ? ' · locks ' + esc(g.lockAt) : '') + '</div></div>';
       });
@@ -2120,6 +2120,30 @@
     }).catch(adminFail);
   }
   var ROSTER = null;
+  var CROWN = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F5B700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 18h18l-2-10-5 4-2-6-2 6-5-4z"/></svg>';
+  /** The Chair line on the admin roster: a gold card per chair, or a dashed "No chair yet" card with + Add chair. */
+  function rosterChair(st, p) {
+    var edit = !st.canceled && adminLevel() >= 2, o = '', meta = esc(p.time) + (p.permit ? ' · permit' : '');
+    var op = function (k, label, x) { return '<button class="btn sm rop" data-op="' + k + '" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (k === 'time' ? ' data-task="' + esc(p.task) + '"' : '') + '>' + label + '</button>'; };
+    p.people.forEach(function (x) {
+      o += '<div style="border:2px solid #F5B700;background:#FEF3C7;border-radius:12px;padding:12px 14px;margin:10px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">' + CROWN +
+        '<span style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px"><span class="small" style="color:#b45309;font-weight:bold;letter-spacing:.06em">STAND LEAD</span>' +
+        '<span style="font-size:1.35em;font-weight:bold">' + esc(x.name) + (x.minor ? ' <span class="small muted">(minor)</span>' : '') + '</span>' +
+        '<span class="small">' + (x.phone ? '<a href="' + telLink(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + meta + (x.hand ? ' · handing off to ' + esc(x.hand) : '') + '</span>' +
+        (x.custom ? '<span class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</span>' : '') + '</span>' +
+        '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' +
+        (x.phone ? '<a class="btn sm" href="' + telLink(x.phone) + '">Call</a><a class="btn sm" href="' + telLink(x.phone, 'sms') + '">Text</a>' : '') +
+        (edit ? op('move', 'Move', x) + op('hand', 'Hand off', x) + (p.start ? op('time', 'Time', x) : '') + op('remove', 'Remove', x) : '') + '</span></div>';
+    });
+    if (p.people.length < p.q && !st.canceled) {
+      o += '<div style="border:2px dashed #F5B700;border-radius:12px;padding:12px 14px;margin:10px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">' +
+        '<span style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px"><b style="color:#b45309;font-size:1.15em">' + (p.people.length ? 'Another stand lead spot is open' : 'No stand lead yet') + '</b>' +
+        '<span class="small muted">Every stand needs a lead · ' + meta + '</span></span>' +
+        (edit ? '<button class="btn sm rop" data-op="add" data-task="' + esc(p.task) + '" style="background:#F5B700;color:#0B1220;border-color:#F5B700;font-weight:bold">+ Add stand lead</button>' : '') + '</div>';
+    }
+    if (p.wait.length) o += '<div class="small muted">Stand lead waitlist: ' + p.wait.map(esc).join(', ') + '</div>';
+    return o;
+  }
   function adminRoster(src, date, flash) {
     adminUrl({ hub: src, d: date });
     state.page = 'Portal admin roster'; spinner('Loading roster…');
@@ -2134,7 +2158,10 @@
         var sn = rc.byStand[st.code] || [];
         o += '<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + esc(st.code) + (st.canceled ? ' <span class="err">canceled' + (st.why ? ': ' + esc(st.why) : '') + '</span>' : '') +
           (!st.canceled && sn.length ? '<a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '">Text this stand (' + sn.length + ')</a>' : '') + '</h2>';
-        st.positions.forEach(function (p) {
+        // Dec 2 (Nick picked "Chair banner"): Chair first and in its own gold card; then Permit, then Non-permit.
+        var rk = function (p) { return p.lead ? 0 : p.permit ? 1 : /non-?permit|no permit/i.test(p.task) ? 2 : 3; };
+        st.positions.slice().sort(function (a, b) { return rk(a) - rk(b); }).forEach(function (p) {
+          if (p.lead) { o += rosterChair(st, p); return; }
           o += '<div style="margin:10px 0 4px"><b>' + esc(p.task.replace(/^\([^)]*\)\s*/, '')) + '</b> <span class="small muted">' + esc(p.time) + ' · ' + p.people.length + ' of ' + p.q +
             (p.permit ? ' · permit' : '') + (p.lead ? ' · lead' : '') + '</span></div>';
           p.people.forEach(function (x) {
