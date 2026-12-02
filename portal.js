@@ -1950,7 +1950,7 @@
       if (!r.games.length) { el.innerHTML = mb + '<p class="muted">No upcoming Hub games.</p>'; on('#mstands', 'click', function () { adminManage(); }); return; }
       el.innerHTML = mb + r.games.map(function (g) {
         return '<div class="hrow"><span><b>' + esc(g.name) + '</b><div class="small muted">' + esc(g.day) + ' · ' + g.f + ' of ' + g.q + ' filled · ' +
-          ({ open: 'open', locked: 'locked', notyet: 'not open yet' }[g.state] || g.state) + (g.canceled ? ' · ' + g.canceled + ' stand(s) canceled' : '') + '</div></span>' +
+          (g.state === 'notyet' ? (g.opensAt ? 'opens ' + esc(g.opensAt) : 'not open yet') : g.state === 'open' ? (g.closesAt ? 'open · closes ' + esc(g.closesAt) : 'open') : g.state === 'locked' ? 'closed' : esc(g.state)) + (g.canceled ? ' · ' + g.canceled + ' stand(s) canceled' : '') + '</div></span>' +
           '<button class="btn sm rost" data-src="' + esc(g.src) + '" data-date="' + esc(g.date) + '">Roster</button></div>';
       }).join('');
       on('.rost', 'click', function () { adminRoster(this.getAttribute('data-src'), this.getAttribute('data-date')); });
@@ -1970,7 +1970,7 @@
         return '<span style="display:inline-block;border-radius:12px;padding:2px 9px;margin:2px 4px 2px 0;font-size:13px;font-weight:bold;color:' + col + ';background:' + bg + '">' + lbl + ' ' + c.f + '/' + c.q + '</span>';
       };
       var stTag = function (g) {
-        var t = g.state === 'locked' ? ['Locked', '#b91c1c'] : g.state === 'open' ? ['Open', '#1e7e34'] : ['Opens ' + (g.opens || 'later'), '#6b7280'];
+        var t = g.state === 'locked' ? ['Closed', '#b91c1c'] : g.state === 'open' ? ['Open' + (g.lockAt ? ' · closes ' + g.lockAt : ''), '#1e7e34'] : ['Opens ' + (g.opens || 'later'), '#6b7280'];
         return '<span style="font-size:12px;font-weight:bold;color:#fff;background:' + t[1] + ';border-radius:10px;padding:2px 8px;white-space:nowrap">' + esc(t[0]) + '</span>' + (g.status !== 'Auto' ? ' <span class="small muted">(set by hand)</span>' : '');
       };
       r.games.forEach(function (g) { var o = g.q - g.f; open += o; if (o > 0) need++; });
@@ -1985,7 +1985,7 @@
           '<button class="btn sm glr" data-i="' + i + '">Roster</button>' + (can ? '<button class="btn sm gle" data-i="' + i + '">Edit stands</button>' : '') + '</span></div>' +
           '<div style="margin-top:6px">' + pill('Stand leads', g.cats.chair) + pill('Permit', g.cats.permit) + pill('Non-permit', g.cats.non) + pill('Total', { f: g.f, q: g.q }) + '</div>' +
           '<div class="small muted">' + g.stands.map(function (st) { return esc(st.code) + ' ' + st.f + '/' + st.q; }).join(' · ') + (g.canceled ? ' · ' + g.canceled + ' stand(s) canceled' : '') +
-          (g.state !== 'locked' && g.lockAt ? ' · locks ' + esc(g.lockAt) : '') + '</div></div>';
+          '</div></div>';
       });
       h(o + footer()); wireAdminBar();
       on('#gback', 'click', adminSearch);
