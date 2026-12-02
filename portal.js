@@ -1867,18 +1867,20 @@
   function msPos(list, r) {
     var p = document.createElement('div'); p.className = 'mspos';
     p.innerHTML = '<div class="r1"><select class="n" aria-label="Position"><option>Chair</option><option>Permit</option><option>Non-permit</option></select><input class="q" type="number" min="1" max="50" aria-label="People"><button class="msx px" title="Remove position">✕</button></div>' +
-      '<div class="r2"><label class="pml"><input type="checkbox" class="pm"> Chair needs a permit</label><label><input type="checkbox" class="df"> Own time</label></div>' +
+      '<div class="r2"><label class="pml"><input type="checkbox" class="pm"> Permit</label><label><input type="checkbox" class="df"> Own time</label></div>' +
       '<div class="tm"><input type="time" class="ts"><span>to</span><input type="time" class="te"></div>';
     list.appendChild(p);
     var n = p.querySelector('.n'), q = p.querySelector('.q'), pm = p.querySelector('.pm'), df = p.querySelector('.df'), ts = p.querySelector('.ts'), te = p.querySelector('.te');
     var ty = msType(r);
-    n.value = ty; q.value = r.count || 1; pm.checked = ty === 'Chair' && !!r.permit; df.checked = !!r.diff;
-    var sync = function () { p.querySelector('.pml').style.display = n.value === 'Chair' ? '' : 'none'; };
+    n.value = ty; q.value = r.count || 1; pm.checked = ty === 'Permit' || (ty === 'Chair' && !!r.permit); df.checked = !!r.diff;
+    // Permit box: on a Chair it means "this chair needs a permit"; otherwise it flips the line between Permit and Non-permit.
+    var sync = function () { p.querySelector('.pml').title = n.value === 'Chair' ? 'This chair needs an alcohol permit' : 'Alcohol permit spot'; };
     sync();
+    pm.onchange = function () { if (n.value !== 'Chair') { n.value = pm.checked ? 'Permit' : 'Non-permit'; sync(); msSum(); } };
     ts.value = r.start || msQ('#msop').value || ''; te.value = r.end || msQ('#mscl').value || '';
     if (r.diff) p.querySelector('.tm').classList.add('on');
     df.onchange = function () { p.querySelector('.tm').classList.toggle('on', df.checked); if (df.checked && !ts.value) { ts.value = msQ('#msop').value; te.value = msQ('#mscl').value; } };
-    n.onchange = function () { sync(); msSum(); }; q.oninput = msSum;
+    n.onchange = function () { if (n.value !== 'Chair') pm.checked = n.value === 'Permit'; sync(); msSum(); }; q.oninput = msSum;
     p.querySelector('.px').onclick = function () { p.remove(); msSum(); };
     return p;
   }
