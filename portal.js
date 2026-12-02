@@ -904,7 +904,8 @@
       var x = i.x, o = '<div class="card inner"><b>' + esc(x.date) + (x.event ? ' · ' + esc(x.event) : '') + '</b><div>' + esc(x.stand) + '</div>';
       if (i.up) {
         o += '<div>' + esc(x.start || '') + (x.end ? '–' + esc(x.end) : '') + '</div>';
-        if (x.youLead) o += '<div class="small">You\'re the stand lead.</div>';
+        if (x.youCoLead) o += '<div class="small">You\'re the <b>co-lead</b>: same access as the stand lead' + (x.lead ? ' (' + esc(x.lead) + ')' : '') + '.</div>';
+        else if (x.youLead) o += '<div class="small">You\'re the stand lead.' + (x.coLead ? ' Co-lead: ' + esc(x.coLead) + '.' : '') + '</div>';
         else if (x.lead) o += '<div class="small">Stand lead: ' + esc(x.lead) + (x.leadPhone ? ' · <a href="' + telLink(x.leadPhone) + '">Call</a> · <a href="' + telLink(x.leadPhone, 'sms', hiText(x.lead, meName(d), ', on your ' + (x.stand || 'stand') + ' crew for ' + (x.date || 'the game'))) + '">Text</a>' : x.phoneLater ? ' <span class="muted">(call/text show closer to the shift)</span>' : '') + '</div>';
       } else {
         o += '<div>' + esc(x.start || '') + (x.end ? '–' + esc(x.end) : '') + ' · ' + esc(x.hours) + ' hours' + (x.student ? ' · credited to ' + esc(x.student) : '') + '</div><div class="small muted">' + esc(x.status || '') + '</div>';
@@ -912,12 +913,38 @@
       var act = i.up && x.key && !asAdmin;
       var noDrop = x.state === 'locked' || x.dropLocked;
       if (act && x.hub) o += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="xhand">Hand off</button>' + (noDrop ? '' : '<button class="btn sm" id="xdrop">Can\'t make it</button>') + '</div><div id="xact">' + (noDrop ? '<p class="small">It\'s too close to the game to drop this shift. Can\'t make it? Hand it off to someone, or contact the IU liaison.</p>' : '') + '</div>';
+      // Dec 2 (Nick): ask for a different time (later start / earlier end); the stand lead, co-lead or an admin approves it.
+      if (act && x.hub && x.slotStart) o += x.req ? '<div id="xreq" style="border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:8px 10px;margin-top:8px"><b>You asked for ' + esc(x.req) + '</b> <span class="small muted">(waiting for your stand lead)</span>' +
+          (x.reqNote ? '<div class="small">' + esc(x.reqNote) + '</div>' : '') + '<div class="small">Until it\'s approved you\'re on ' + esc(x.slotStart) + '–' + esc(x.slotEnd) + '.</div><button class="btn sm" id="xreqno" style="margin-top:6px">Withdraw request</button><p class="err" id="xreqmsg"></p></div>'
+        : '<div id="xreq" style="margin-top:6px"><button class="btn sm" id="xreqgo">' + (x.custom ? 'Ask for a different time' : 'Request a different time') + '</button></div>';
       if (act) o += '<div id="crew" class="small muted" style="margin-top:10px">Loading who\'s working…</div>';
       var det = document.getElementById('det'); det.innerHTML = o + '</div>'; det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       if (!act) return;
       var me = activeEntry(), rq = function (b) { return Object.assign(reqOf(me), b); };
-      call('myCrew', rq({ key: x.key })).then(function (r) { var c = document.getElementById('crew'); if (c) { c.className = ''; c.innerHTML = crewHtml(r); wireCrew(r); } })
-        .catch(function (e) { var c = document.getElementById('crew'); if (c) c.textContent = e.message; });
+      var loadCrew = function () { call('myCrew', rq({ key: x.key })).then(function (r) { var c = document.getElementById('crew'); if (c) { c.className = ''; c.innerHTML = crewHtml(r); wireCrew(r, x.key, rq, loadCrew); } })
+        .catch(function (e) { var c = document.getElementById('crew'); if (c) c.textContent = e.message; }); };
+      loadCrew();
+      on('#xreqgo', 'click', function () {
+        var box = document.getElementById('xreq');
+        box.innerHTML = '<div style="border:1px solid #fcd34d;background:#fffbeb;color:#1f2937;border-radius:10px;padding:10px;margin-top:8px"><b>Request a different time</b>' +
+          '<p class="small" style="margin:4px 0;color:#4b5563">The shift is ' + esc(x.slotStart) + '–' + esc(x.slotEnd) + '. You can ask to start later and/or leave earlier. Your stand lead (or co-lead) approves it; until then you\'re on the regular time.</p>' +
+          '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="small">Get there <input type="time" id="rqs" value="' + esc(to24(x.start || x.slotStart)) + '" style="width:auto"></label>' +
+          '<label class="small">Leave <input type="time" id="rqe" value="' + esc(to24(x.end || x.slotEnd)) + '" style="width:auto"></label></div>' +
+          '<input id="rqw" placeholder="Why (e.g. work until 5, can be there by 5:45)">' +
+          '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary sm" id="rqgo">Send request</button><button class="btn sm" id="rqno">Cancel</button></div><p class="err" id="xreqmsg"></p></div>';
+        on('#rqno', 'click', function () { state.calOpen = x.key; calendar(d, asAdmin); });
+        on('#rqgo', 'click', function () {
+          var b = this; b.disabled = true; b.textContent = 'Sending…';
+          call('myTimeReq', rq({ key: x.key, start: document.getElementById('rqs').value, end: document.getElementById('rqe').value, reason: document.getElementById('rqw').value }))
+            .then(function (r) { homeC(true); box.innerHTML = '<p style="color:#1e7e34;font-weight:bold">' + esc(r.text) + '</p>'; setTimeout(function () { state.cal = null; state.calOpen = x.key; home(); }, 2600); })
+            .catch(function (e) { b.disabled = false; b.textContent = 'Send request'; document.getElementById('xreqmsg').textContent = e.message; });
+        });
+      });
+      on('#xreqno', 'click', function () {
+        var b = this; b.disabled = true; b.textContent = 'Withdrawing…';
+        call('myTimeReq', rq({ key: x.key, withdraw: true })).then(function (r) { homeC(true); document.getElementById('xreq').innerHTML = '<p style="color:#1e7e34;font-weight:bold">' + esc(r.text) + '</p>'; setTimeout(function () { state.cal = null; state.calOpen = x.key; home(); }, 2200); })
+          .catch(function (e) { b.disabled = false; b.textContent = 'Withdraw request'; document.getElementById('xreqmsg').textContent = e.message; });
+      });
       var after = function (msg) { homeC(true); var box = document.getElementById('xact'); if (box) box.innerHTML = '<p style="color:#1e7e34;font-weight:bold">' + esc(msg) + '</p>'; setTimeout(function () { state.cal = null; home(); }, 2200); };
       on('#xdrop', 'click', function () {
         var b = this;
@@ -954,19 +981,45 @@
         var nums = []; r.crew.forEach(function (c) { var n = digitsOf(c.phone); if (n && !c.me && nums.indexOf(n) < 0) nums.push(n); });
         if (nums.length) o += '<div style="margin:6px 0"><a class="btn primary sm" id="crewtxt" href="#">Text the whole crew (' + nums.length + ')</a></div><p class="small muted" style="margin:0 0 4px">Opens a group text on this phone; everyone in it sees each other\'s numbers.</p>';
         r.__nums = nums;
+        // Dec 2 (Nick): one co-lead, picked from the adults on the stand. Same access as the lead.
+        var cands = r.crew.filter(function (c) { return c.canCo; }), cur = r.crew.filter(function (c) { return c.colead; })[0];
+        o += '<div style="border:1px solid #F5B700;background:#FEF3C7;border-radius:10px;padding:8px 10px;margin:8px 0"><label class="small" style="font-weight:bold;color:#b45309">CO-LEAD</label>' +
+          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select id="cosel" style="flex:1;min-width:160px;margin:0"><option value="">None</option>' +
+          cands.map(function (c) { return '<option value="' + esc(c.key) + '"' + (cur && cur.key === c.key ? ' selected' : '') + '>' + esc(c.name) + ' · ' + esc(c.pos) + '</option>'; }).join('') +
+          '</select><button class="btn sm" id="cogo" style="display:none">Save</button></div>' +
+          '<p class="small" style="margin:4px 0 0;color:#4b5563">Gets everything the lead gets: the stand email and link to record time, this crew list, and approving time requests. Their own spot doesn\'t change. Adults only.</p><p class="err small" id="comsg"></p></div>';
+        var reqs = r.crew.filter(function (c) { return c.req && !c.me; });
+        if (reqs.length) o += '<div style="border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:8px 10px;margin:8px 0"><b>Time requests (' + reqs.length + ')</b>' + reqs.map(function (c) {
+          return '<div style="border-top:1px solid #fde68a;padding:6px 0"><b>' + esc(c.name) + '</b> <span class="small muted">· ' + esc(c.pos) + '</span><div class="small">Asked for <b>' + esc(c.req) + '</b> instead of ' + esc(c.time) + (c.reqNote ? ': “' + esc(c.reqNote) + '”' : '') + '</div>' +
+            '<div style="display:flex;gap:6px;margin-top:4px"><button class="btn primary sm treq" data-k="' + esc(c.key) + '" data-a="1">Approve</button><button class="btn sm treq" data-k="' + esc(c.key) + '" data-a="0">Decline</button></div></div>';
+        }).join('') + '<p class="err small" id="treqmsg"></p></div>';
       }
       r.crew.forEach(function (c) {
         var tag = r.lead ? (c.permitSpot ? (c.missing.some(function (m) { return /permit|alcohol/i.test(m); }) ? ' <span class="err small">permit missing</span>' : ' <span class="small" style="color:#1e7e34">permit OK</span>') : '') +
           (c.missing && c.missing.length && !(c.permitSpot && c.missing.every(function (m) { return /permit|alcohol/i.test(m); })) ? ' <span class="err small">missing: ' + esc(c.missing.join(', ')) + '</span>' : '') : '';
-        o += '<div class="hrow"><span><b>' + esc(c.name) + '</b>' + (c.me ? ' <span class="small muted">(you)</span>' : '') + (c.lead ? ' <span class="small muted">· lead</span>' : '') + (r.lead && c.minor ? ' <span class="small muted">(minor)</span>' : '') + tag +
+        o += '<div class="hrow"><span><b>' + esc(c.name) + '</b>' + (c.me ? ' <span class="small muted">(you)</span>' : '') + (c.lead ? ' <span class="small muted">· lead</span>' : '') + (c.colead ? ' <span class="small" style="color:#b45309;font-weight:bold">· co-lead</span>' : '') + (r.lead && c.minor ? ' <span class="small muted">(minor)</span>' : '') + tag +
           '<div class="small muted">' + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div></span>' +
           (r.lead && !c.me && c.phone ? '<span class="acts" style="display:flex;gap:4px;align-self:center;flex-shrink:0"><a class="btn sm" style="height:auto" href="' + telLink(c.phone) + '">Call</a><a class="btn sm" href="' + telLink(c.phone, 'sms', hiText(c.first + (c.parent ? '\'s parent' : ''), r.me, ', your stand lead for ' + r.stand + ' on ' + r.date)) + '" style="height:auto">Text</a></span>' : '') + '</div>';
       });
       if (r.lead && r.crew.some(function (c) { return !c.me && !c.phone; })) o += '<p class="small err">No phone on file: ' + r.crew.filter(function (c) { return !c.me && !c.phone; }).map(function (c) { return esc(c.name); }).join(', ') + '</p>';
       return o + '</div>';
     }
-    function wireCrew(r) {
-      on('#crewtxt', 'click', function () { this.href = smsHref(r.__nums, 'Hi, this is ' + r.me + ', your stand lead for ' + r.stand + ' at ' + r.game + ' on ' + r.date + '. '); });
+    function wireCrew(r, myKey, rq, reload) {
+      on('#crewtxt', 'click', function () { this.href = smsHref(r.__nums, 'Hi, this is ' + r.me + ', your ' + (r.coLeadMe ? 'co-lead' : 'stand lead') + ' for ' + r.stand + ' at ' + r.game + ' on ' + r.date + '. '); });
+      var cs = document.getElementById('cosel'), cg = document.getElementById('cogo'), was = cs ? cs.value : '';
+      if (cs) cs.onchange = function () { cg.style.display = cs.value === was ? 'none' : ''; cg.textContent = cs.value ? 'Save' : 'Remove co-lead'; };
+      if (cg) cg.onclick = function () {
+        cg.disabled = true; cg.textContent = 'Saving…';
+        call('myCoLead', rq({ key: myKey, target: cs.value })).then(function (x) { document.getElementById('comsg').innerHTML = '<span style="color:#1e7e34;font-weight:bold">' + esc(x.text) + '</span>'; setTimeout(reload, 1200); })
+          .catch(function (e) { cg.disabled = false; cg.textContent = 'Save'; document.getElementById('comsg').textContent = e.message; });
+      };
+      on('.treq', 'click', function () {
+        var b = this, yes = b.getAttribute('data-a') === '1', note = '';   // declining twice-tap; they're told to talk to the lead
+        if (!yes && b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap again to decline'; b.style.background = '#b91c1c'; b.style.color = '#fff'; return; }
+        b.disabled = true; b.textContent = yes ? 'Approving…' : 'Declining…';
+        call('myTimeDecide', rq({ key: myKey, target: b.getAttribute('data-k'), approve: yes, note: note })).then(function (x) { document.getElementById('treqmsg').innerHTML = '<span style="color:#1e7e34;font-weight:bold">' + esc(x.text) + '</span>'; setTimeout(reload, 1200); })
+          .catch(function (e) { b.disabled = false; b.textContent = yes ? 'Approve' : 'Decline'; document.getElementById('treqmsg').textContent = e.message; });
+      });
     }
   }
 
@@ -2122,6 +2175,24 @@
   var ROSTER = null;
   function crown_() { return '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F5B700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 18h18l-2-10-5 4-2-6-2 6-5-4z"/></svg>'; }   // a function, not a var: hoisted, so it is never undefined
   /** The Chair line on the admin roster: a gold card per chair, or a dashed "No chair yet" card with + Add chair. */
+  /** Dec 2: a volunteer's time request on the roster, with Approve / Decline for Hub admins. */
+  function rosterReq(x, edit) {
+    if (!x.req) return '';
+    return '<div class="small" style="border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:4px 8px;margin-top:4px">Asked for <b>' + esc(x.req) + '</b>' + (x.reqNote ? ': ' + esc(x.reqNote) : '') +
+      (edit ? ' <span style="display:inline-flex;gap:4px;margin-left:4px"><button class="btn sm rtq" data-key="' + esc(x.key) + '" data-a="1">Approve</button><button class="btn sm rtq" data-key="' + esc(x.key) + '" data-a="0">Decline</button></span>' : '') + '</div>';
+  }
+  /** Dec 2: the stand's co-lead (one), picked from the adults on the stand who aren't the lead. */
+  function rosterCoLead(st, edit) {
+    var others = [], cur = null;
+    st.positions.forEach(function (q) { if (!q.lead) q.people.forEach(function (y) { others.push({ y: y, q: q }); if (y.co) cur = y; }); });
+    if (!others.length || st.canceled) return '';
+    var ok = others.filter(function (o) { return !o.y.minor; });
+    return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #F5B700">' +
+      '<span class="small" style="color:#b45309;font-weight:bold;letter-spacing:.06em">CO-LEAD</span>' +
+      (edit ? '<select class="cosel" data-ref="' + esc(others[0].y.key) + '" data-was="' + esc(cur ? cur.key : '') + '" style="width:auto;min-width:160px;margin:0"><option value="">None</option>' +
+        ok.map(function (o) { return '<option value="' + esc(o.y.key) + '"' + (cur && cur.key === o.y.key ? ' selected' : '') + '>' + esc(o.y.name) + ' · ' + esc(o.q.task.replace(/^\([^)]*\)\s*/, '')) + '</option>'; }).join('') + '</select>' +
+        '<span class="small muted">Same access as the lead.</span>' : '<b>' + esc(cur ? cur.name : 'None') + '</b>') + '</div>';
+  }
   function rosterChair(st, p) {
     var edit = !st.canceled && adminLevel() >= 2, o = '', meta = esc(p.time) + (p.permit ? ' · permit' : '');
     var op = function (k, label, x) { return '<button class="btn sm rop" data-op="' + k + '" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (k === 'time' ? ' data-task="' + esc(p.task) + '"' : '') + '>' + label + '</button>'; };
@@ -2130,7 +2201,7 @@
         '<span style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px"><span class="small" style="color:#b45309;font-weight:bold;letter-spacing:.06em">STAND LEAD</span>' +
         '<span style="font-size:1.35em;font-weight:bold">' + esc(x.name) + (x.minor ? ' <span class="small muted">(minor)</span>' : '') + '</span>' +
         '<span class="small">' + (x.phone ? '<a href="' + telLink(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + meta + (x.hand ? ' · handing off to ' + esc(x.hand) : '') + '</span>' +
-        (x.custom ? '<span class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</span>' : '') + '</span>' +
+        (x.custom ? '<span class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</span>' : '') + rosterReq(x, edit) + '</span>' +
         '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' +
         (x.phone ? '<a class="btn sm" href="' + telLink(x.phone) + '">Call</a><a class="btn sm" href="' + telLink(x.phone, 'sms') + '">Text</a>' : '') +
         (edit ? op('move', 'Move', x) + op('hand', 'Hand off', x) + (p.start ? op('time', 'Time', x) : '') + op('remove', 'Remove', x) : '') + '</span></div>';
@@ -2142,7 +2213,7 @@
         (edit ? '<button class="btn sm rop" data-op="add" data-task="' + esc(p.task) + '" style="background:#F5B700;color:#0B1220;border-color:#F5B700;font-weight:bold">+ Add stand lead</button>' : '') + '</div>';
     }
     if (p.wait.length) o += '<div class="small muted">Stand lead waitlist: ' + p.wait.map(esc).join(', ') + '</div>';
-    return o;
+    return o + rosterCoLead(st, edit);
   }
   function adminRoster(src, date, flash) {
     adminUrl({ hub: src, d: date });
@@ -2168,7 +2239,8 @@
             o += '<div class="hrow"><span>' + esc(x.name) + (x.minor ? ' <span class="small muted">(minor)</span>' : '') +
               '<div class="small muted">' + (x.phone ? '<a href="' + telLink(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + esc(x.credit || 'credit on file') + (x.program ? ' · ' + esc(x.program) : '') +
               (x.hand ? ' · handing off to ' + esc(x.hand) : '') + (x.by ? ' · by ' + esc(x.by) : '') + '</div>' +
-              (x.custom ? '<div class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</div>' : '') + '</span>' +
+              (x.co ? '<div class="small" style="color:#b45309;font-weight:bold">CO-LEAD</div>' : '') +
+              (x.custom ? '<div class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</div>' : '') + rosterReq(x, !st.canceled && adminLevel() >= 2) + '</span>' +
               (st.canceled || adminLevel() < 2 ? '' : '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm rop" data-op="move" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Move</button>' +
               '<button class="btn sm rop" data-op="hand" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Hand off</button>' +
               (p.start ? '<button class="btn sm rop" data-op="time" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '" data-task="' + esc(p.task) + '">Time</button>' : '') +
@@ -2187,6 +2259,18 @@
       }
       wireReach(rc, r);
       on('.rop', 'click', function () { adminAct(this.getAttribute('data-op'), this.getAttribute('data-key'), this.getAttribute('data-name'), this.getAttribute('data-task')); });
+      var rdo = function (b, body, busy) {   // Dec 2: co-lead + time requests
+        b.disabled = true; var t0 = b.textContent; if (busy) b.textContent = busy;
+        call('adminHubDo', adminReq(body)).then(function (x) { adminRoster(ROSTER.src, ROSTER.date, x.text); })
+          .catch(function (e) { b.disabled = false; if (busy) b.textContent = t0; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); alertBox(e.message); });
+      };
+      var alertBox = function (m) { var a = document.getElementById('act'); a.innerHTML = '<p class="err">' + esc(m) + '</p>'; a.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+      on('.cosel', 'change', function () { var v = this.value, was = this.getAttribute('data-was'); if (v === was) return; rdo(this, { op: 'colead', key: v || was || this.getAttribute('data-ref'), target: v }); });
+      on('.rtq', 'click', function () {
+        var b = this, yes = b.getAttribute('data-a') === '1';
+        if (!yes && b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap again to decline'; b.style.background = '#b91c1c'; b.style.color = '#fff'; return; }
+        rdo(b, { op: 'treq', key: b.getAttribute('data-key'), approve: yes }, yes ? 'Approving…' : 'Declining…');
+      });
     }).catch(adminFail);
   }
   /** Custom time for one worker (Nov 29): a later start and/or an earlier end, inside the position time. */
