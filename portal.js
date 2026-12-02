@@ -912,7 +912,7 @@
       }
       var act = i.up && x.key && !asAdmin;
       var noDrop = x.state === 'locked' || x.dropLocked;
-      if (act && x.hub) o += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="xhand">Hand off</button>' + (noDrop ? '' : '<button class="btn sm" id="xdrop">Can\'t make it</button>') + '</div><div id="xact">' + (noDrop ? '<p class="small">It\'s too close to the game to drop this shift. Can\'t make it? Hand it off to someone, or contact the IU liaison.</p>' : '') + '</div>';
+      if (act && x.hub) o += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="xhand">Hand off</button>' + (noDrop ? '' : '<button class="btn sm" id="xdrop">Drop my spot</button>') + '</div><div id="xact">' + (noDrop ? '<p class="small">It\'s too close to the game to drop this shift. Can\'t make it? Hand it off to someone, or contact the IU liaison.</p>' : '') + '</div>';
       // Dec 2 (Nick): ask for a different time (later start / earlier end); the stand lead, co-lead or an admin approves it.
       if (act && x.hub && x.slotStart) o += x.req ? '<div id="xreq" style="border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:8px 10px;margin-top:8px"><b>You asked for ' + esc(x.req) + '</b> <span class="small muted">(waiting for your stand lead)</span>' +
           (x.reqNote ? '<div class="small">' + esc(x.reqNote) + '</div>' : '') + '<div class="small">Until it\'s approved you\'re on ' + esc(x.slotStart) + '–' + esc(x.slotEnd) + '.</div><button class="btn sm" id="xreqno" style="margin-top:6px">Withdraw request</button><p class="err" id="xreqmsg"></p></div>'
@@ -948,13 +948,13 @@
       var after = function (msg) { homeC(true); var box = document.getElementById('xact'); if (box) box.innerHTML = '<p style="color:#1e7e34;font-weight:bold">' + esc(msg) + '</p>'; setTimeout(function () { state.cal = null; home(); }, 2200); };
       on('#xdrop', 'click', function () {
         var b = this;
-        if (b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap again to drop this shift'; b.style.background = '#b91c1c'; b.style.color = '#fff';
+        if (b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap again to drop my spot'; b.style.background = '#b91c1c'; b.style.color = '#fff';
           document.getElementById('xact').innerHTML = '<p class="small">' + (x.state === 'locked' ? 'Sign-up is locked for this game, so it may need the IU liaison. Hand off is the better choice now.' : 'The spot opens for someone else. Dropping close to the game counts as a late drop.') + '</p>'; return; }
         b.disabled = true; b.textContent = 'Dropping…';
         call('hubCancel', rq({ key: x.key })).then(function (r) {
           if (r && r.status === 'confirm') { b.textContent = 'Check your email'; document.getElementById('xact').innerHTML = '<p class="small">We emailed you a link to confirm. (Signing in with your code or Google skips this.)</p>'; return; }
           after('Dropped. Thanks for letting us know.');
-        }).catch(function (e) { b.disabled = false; b.textContent = 'Can\'t make it'; document.getElementById('xact').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+        }).catch(function (e) { b.disabled = false; b.textContent = 'Drop my spot'; document.getElementById('xact').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
       });
       on('#xhand', 'click', function () {
         var saved = codes().filter(function (e) { return e.code && e.id !== (me || {}).id; });
