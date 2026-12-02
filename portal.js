@@ -2047,19 +2047,23 @@
       on('#glance', 'click', function () { toolGlance(); });
     }).catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); el.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
   }
-  // ---------- Dec 2 (59): a renamed (moved) stand. Text the crew from the admin's own phone, one text per number (household once).
-  function glMoveText(g, m, p, me) {
-    return 'Hi ' + p.names.join(' and ') + ', this is ' + (me || 'the Edgewood Volunteer Hub') + ' with Edgewood Concessions Volunteers. Heads up for ' + g.name + ' ' + g.day +
+  // ---------- Dec 2 (59): a renamed (moved) stand. One group text to the crew from the admin's own phone (Nick: group text, not one by one).
+  // A household's number is in it once. Over groupMax() numbers the crew is split into several group texts.
+  function glMoveText(g, m, me) {
+    return 'Hi all, this is ' + (me || 'the Edgewood Volunteer Hub') + ' with Edgewood Concessions Volunteers. Heads up for ' + g.name + ' ' + g.day +
       ': your stand moved from ' + m.from + ' to ' + m.code + '. Same shift' + (m.start ? ' (' + m.start + ')' : '') + ', just report to ' + m.code + '. Thanks!';
   }
+  function glChunks(m) { var out = [], n = groupMax(); for (var k = 0; k < m.people.length; k += n) out.push(m.people.slice(k, k + n)); return out; }
   function glMoves(g, i) {
     return (g.moves || []).map(function (m, mi) {
-      var n = m.people.length;
+      var n = m.people.length, ch = glChunks(m), done = n && !m.left;
       return '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#7c2d12"><b>' + esc(m.code) + ' was ' + esc(m.from) + '</b> · ' +
-        (n ? (m.left ? m.left + ' of ' + n + ' number' + (n === 1 ? '' : 's') + ' still to text' : 'everyone texted') : 'nobody to text') +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' + m.people.map(function (p, pi) {
-          return '<button class="btn sm' + (p.texted ? '' : ' primary') + ' glmt" data-i="' + i + '" data-m="' + mi + '" data-p="' + pi + '">' + (p.texted ? '✓ ' : 'Text ') + esc(p.names.join(' & ')) + '</button>';
-        }).join('') + '</div>' + (m.noPhone.length ? '<div class="small">No phone on file: ' + esc(m.noPhone.join(', ')) + '</div>' : '') + '</div>';
+        (!n ? 'nobody to text' : done ? '✓ crew texted' : n + ' number' + (n === 1 ? '' : 's') + ' to text') +
+        (n ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' + ch.map(function (c, ci) {
+          return '<button class="btn sm' + (done ? '' : ' primary') + ' glmt" data-i="' + i + '" data-m="' + mi + '" data-c="' + ci + '">' + (done ? 'Text them again' : 'Group text the ' + esc(m.code) + ' crew') +
+            (ch.length > 1 ? ' (' + (ci * groupMax() + 1) + '–' + (ci * groupMax() + c.length) + ')' : ' (' + c.length + ')') + '</button>';
+        }).join('') + '</div><div class="small">' + esc(m.people.map(function (p) { return p.names.join(' & '); }).join(', ')) + '</div>' : '') +
+        (m.noPhone.length ? '<div class="small">No phone on file: ' + esc(m.noPhone.join(', ')) + '</div>' : '') + '</div>';
     }).join('');
   }
   // ---------- admin: all Hub games at a glance (Nov 29): chairs / permit / non-permit fill, stands, lock toggle
@@ -2095,11 +2099,12 @@
       on('#gback', 'click', adminSearch);
       on('.glr', 'click', function () { var g = r.games[+this.getAttribute('data-i')]; adminRoster(g.src, g.date); });
       on('.glmt', 'click', function () {
-        var b = this, g = r.games[+b.getAttribute('data-i')], m = g.moves[+b.getAttribute('data-m')], p = m.people[+b.getAttribute('data-p')], body = glMoveText(g, m, p, r.me);
-        call('adminStandMoveTexted', adminReq({ src: g.src, date: g.date, code: m.code, phone: p.phone })).catch(function () {});   // best effort: marks the number done
-        p.texted = 'now'; b.className = 'btn sm glmt'; b.textContent = '✓ ' + p.names.join(' & ');
-        if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) { location.href = smsHref([p.phone], body); return; }
-        var box = document.getElementById('glmsg'); if (box) { box.className = 'small'; box.innerHTML = 'On a phone this opens Messages. Text <b>' + esc(prettyPhone(p.phone)) + '</b>:<br><textarea rows="4" readonly style="width:100%">' + esc(body) + '</textarea>'; window.scrollTo(0, 0); }
+        var b = this, g = r.games[+b.getAttribute('data-i')], m = g.moves[+b.getAttribute('data-m')], c = glChunks(m)[+b.getAttribute('data-c')], body = glMoveText(g, m, r.me);
+        var nums = c.map(function (p) { return p.phone; });
+        call('adminStandMoveTexted', adminReq({ src: g.src, date: g.date, code: m.code, phones: nums })).catch(function () {});   // best effort: marks the crew texted
+        b.className = 'btn sm glmt'; b.textContent = '✓ Texted';
+        if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) { location.href = smsHref(nums, body); return; }
+        var box = document.getElementById('glmsg'); if (box) { box.className = 'small'; box.innerHTML = 'On a phone this opens one group text. From here, text <b>' + esc(nums.map(prettyPhone).join(', ')) + '</b>:<br><textarea rows="4" readonly style="width:100%">' + esc(body) + '</textarea>'; window.scrollTo(0, 0); }
       });
       on('.glrn', 'click', function () {
         var i = +this.getAttribute('data-i'), g = r.games[i], box = document.getElementById('glrn' + i);
