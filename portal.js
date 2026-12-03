@@ -314,7 +314,7 @@
   function h(html) { root.innerHTML = html; window.scrollTo(0, 0); packCols(); if (typeof wireFooter === 'function') wireFooter(); backTrap(); }
   /** Dec 2 (Nick): the phone's / browser's Back does what our ← Back button does. A page with a Back button keeps one extra
    *  history entry; pressing the browser's Back pops it and we tap our own Back button instead of leaving the site. */
-  function backSel() { return '#back,#rback,#fback,#gback,#mback,#msback,#tback'; }
+  function backSel() { return '#back,#rback,#fback,#gback,#mback,#msback,#tback,#sback'; }
   function backTrap() { try { if (!window.__hubTrap && root.querySelector(backSel())) { history.pushState({ hubTrap: 1 }, '', location.href); window.__hubTrap = true; } } catch (e) {} }
   window.addEventListener('popstate', function () {
     if (!window.__hubTrap) return;
@@ -1170,7 +1170,7 @@
     var p0 = qs.get('p'), r0 = qs.get('hub'), s0 = qs.get('su'), d0 = qs.get('d') || '';
       state.admin = true;
       if (p0) return adminView(p0);
-      var t0 = qs.get('tool'), T0 = { home: adminToolsHome, review: toolReview, family: toolFamily, cancel: toolCancel, sheets: toolSheets, logs: toolLogs, noshows: toolNoShows, walkin: toolWalkIn, health: toolHealth, perms: toolPerms, glance: toolGlance };
+      var t0 = qs.get('tool'), T0 = { home: adminToolsHome, review: toolReview, family: toolFamily, cancel: toolCancel, sheets: toolSheets, logs: toolLogs, noshows: toolNoShows, walkin: toolWalkIn, health: toolHealth, perms: toolPerms, glance: toolGlance, stats: function () { toolStats(0); } };
       if (t0 && T0[t0]) return T0[t0]();
       if (qs.get('ms')) { state.canManage = adminLevel() >= 3; return adminManage(qs.get('ev') || '', d0); }
       if (r0 && d0) return adminRoster(r0, d0);
@@ -2051,7 +2051,7 @@
     homeCall('adminHubGames').then(function (r) {
       adminLevelSet(r);
       state.canManage = !!r.manage && adminLevel() >= 3;   // Hubs with section 32 (Manage stands in the admin view); Manager and up
-      var mb = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">' + (state.canManage ? '<button class="btn primary" id="mstands">Manage stands: create or edit a Hub game</button>' : '') + '<button class="btn" id="glance">All games at a glance</button></div>';
+      var mb = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">' + (state.canManage ? '<button class="btn primary" id="mstands">Manage stands: create or edit a Hub game</button>' : '') + '<button class="btn" id="glance">All games at a glance</button><button class="btn" id="hstats">Hub stats</button></div>';
       if (!r.games.length) { el.innerHTML = mb + '<p class="muted">No upcoming Hub games.</p>'; on('#mstands', 'click', function () { adminManage(); }); return; }
       el.innerHTML = mb + r.games.map(function (g) {
         return '<div class="hrow"><span><b>' + esc(g.name) + '</b><div class="small muted">' + esc(g.day) + ' · ' + g.f + ' of ' + g.q + ' filled · ' +
@@ -2061,6 +2061,7 @@
       on('.rost', 'click', function () { adminRoster(this.getAttribute('data-src'), this.getAttribute('data-date')); });
       on('#mstands', 'click', function () { adminManage(); });
       on('#glance', 'click', function () { toolGlance(); });
+      on('#hstats', 'click', function () { toolStats(0); });
     }).catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); el.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
   }
   // ---------- Dec 2 (59): a renamed (moved) stand. One group text to the crew from the admin's own phone (Nick: group text, not one by one).
@@ -2081,6 +2082,39 @@
         }).join('') + '</div><div class="small">' + esc(m.people.map(function (p) { return p.names.join(' & '); }).join(', ')) + '</div>' : '') +
         (m.noPhone.length ? '<div class="small">No phone on file: ' + esc(m.noPhone.join(', ')) + '</div>' : '') + '</div>';
     }).join('');
+  }
+  // ---------- admin: Hub stats (Dec 3, Nick): sign-ups in the Hub (not the SignUp.com move), how, drops, hand-offs, time requests
+  function toolStats(days) {
+    adminUrl({ tool: 'stats' }); state.page = 'Portal admin stats'; spinner('Counting…');
+    call('adminHubStats', adminReq({ days: days })).then(function (r) {
+      adminLevelSet(r);
+      var big = function (n, lbl, sub) { return '<div style="flex:1;min-width:140px;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px"><div style="font-size:28px;font-weight:bold;line-height:1.1">' + n + '</div><div class="small"><b>' + lbl + '</b></div>' + (sub ? '<div class="small muted">' + sub + '</div>' : '') + '</div>'; };
+      var row = function (lbl, n, note) { return '<div class="hrow"><span>' + lbl + (note ? ' <span class="small muted">' + note + '</span>' : '') + '</span><b>' + n + '</b></div>'; };
+      var chips = [[0, 'All time'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']].map(function (c) { return '<button class="btn sm hsd' + (c[0] === r.days ? ' primary' : '') + '" data-d="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+      var mx = Math.max.apply(null, [1].concat(r.weeks.map(function (w) { return Math.max(w.signups, w.drops + w.handoffs); })));
+      var bars = r.weeks.map(function (w) {
+        var bw = function (n, col) { return '<div style="height:12px;width:' + Math.round(n / mx * 100) + '%;min-width:' + (n ? 3 : 0) + 'px;background:' + col + ';border-radius:3px"></div>'; };
+        return '<div style="display:grid;grid-template-columns:62px 1fr 64px;gap:8px;align-items:center;margin:4px 0"><span class="small">' + esc(w.wk.slice(5).replace('-', '/')) + '</span><div>' + bw(w.signups, '#16a34a') + '<div style="height:2px"></div><div style="display:flex">' + bw(w.drops, '#dc2626') + bw(w.handoffs, '#2563eb') + '</div></div>' +
+          '<span class="small">+' + w.signups + ' / −' + w.drops + (w.handoffs ? ' / ⇄' + w.handoffs : '') + '</span></div>';
+      }).join('');
+      var o = adminBar() + '<div class="card wide"><div class="row"><button class="btn sm" id="sback">← Back</button><b>Hub stats</b><span class="small muted">as of ' + esc(r.asOf) + '</span></div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + chips + '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">' +
+          big(r.hub.people, 'people signed up in the Hub', r.hub.spots + ' spots · ' + r.hub.firstTimers + ' never on SignUp.com') +
+          big(r.hub.peopleActive, 'still on a spot', r.hub.active + ' spots active') +
+          big(r.migrated.people, 'moved from SignUp.com', r.migrated.spots + ' spots, Dec 1 (not counted as Hub sign-ups)') + '</div>' +
+        '<p class="small muted" style="margin:8px 0 0">' + (r.days ? 'Last ' + r.days + ' days, by when it happened.' : 'Everything since the Hub sign-up started.') + ' Read only.</p></div>' +
+        '<div class="card wide"><b>How people got their spot</b>' + row('Signed up themselves', r.how.self) + row('Added by an admin', r.how.admin) + row('Moved by an admin', r.how.moved, '(to another stand or game)') + row('Moved up from a waitlist', r.how.waitlist) + row('Got a spot handed to them', r.how.handoff) +
+          (r.leadDays ? '<p class="small muted" style="margin:6px 0 0">Volunteers sign up a median of <b>' + r.leadDays.median + ' days</b> before the game (average ' + r.leadDays.avg + ').</p>' : '') + '</div>' +
+        '<div class="card wide"><b>Drops and hand-offs</b>' + row('Dropped their spot', r.out.selfDrop) + row('Late drops', r.out.late, '(inside the late-drop window)') + row('Removed by an admin', r.out.removed) + row('Handed off', r.out.handedOff) + row('Stand or game canceled', r.out.standCanceled) + '</div>' +
+        '<div class="card wide"><b>Time requests and co-leads</b>' + row('Time requests approved', r.timeReq.approved) + row('Declined', r.timeReq.declined) + row('Waiting now', r.timeReq.pending) + row('Co-leads on upcoming stands', r.coLeads) + '</div>' +
+        '<div class="card wide"><b>By week</b> <span class="small muted">(weeks start Sunday · <span style="color:#16a34a">■</span> sign-ups · <span style="color:#dc2626">■</span> drops · <span style="color:#2563eb">■</span> hand-offs)</span>' + (bars || '<p class="muted">Nothing yet.</p>') + '</div>' +
+        '<div class="card wide"><b>Most spots</b>' + (r.top.length ? r.top.map(function (t) { return row(esc(t.name) + (t.first ? ' <span class="pill" style="background:#DCFCE7;color:#14532D;font-size:11px;padding:1px 6px">new</span>' : ''), t.spots); }).join('') : '<p class="muted">Nobody yet.</p>') +
+          '<p class="small muted" style="margin:6px 0 0">New = never signed up on SignUp.com.</p></div>' + (r.logErr ? '<p class="small err">Shift Changes log: ' + esc(r.logErr) + '</p>' : '');
+      h(o + footer()); wireAdminBar();
+      on('#sback', 'click', adminSearch);
+      on('.hsd', 'click', function () { toolStats(+this.getAttribute('data-d')); });
+    }).catch(adminFail);
   }
   // ---------- admin: all Hub games at a glance (Nov 29): chairs / permit / non-permit fill, stands, lock toggle
   function toolGlance(flash) {
