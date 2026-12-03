@@ -2116,7 +2116,7 @@
       adminLevelSet(r);
       var big = function (n, lbl, sub) { return '<div style="flex:1;min-width:140px;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px"><div style="font-size:28px;font-weight:bold;line-height:1.1">' + n + '</div><div class="small"><b>' + lbl + '</b></div>' + (sub ? '<div class="small muted">' + sub + '</div>' : '') + '</div>'; };
       var row = function (lbl, n, note) { return '<div class="hrow"><span>' + lbl + (note ? ' <span class="small muted">' + note + '</span>' : '') + '</span><b>' + n + '</b></div>'; };
-      var chips = [[0, 'All time'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']].map(function (c) { return '<button class="btn sm hsd' + (c[0] === r.days ? ' primary' : '') + '" data-d="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+      var chips = [[0, 'All time'], [1, 'Past 24 hours'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']].map(function (c) { return '<button class="btn sm hsd' + (c[0] === r.days ? ' primary' : '') + '" data-d="' + c[0] + '">' + c[1] + '</button>'; }).join('');
       var mx = Math.max.apply(null, [1].concat(r.weeks.map(function (w) { return Math.max(w.signups, w.drops + w.handoffs); })));
       var bars = r.weeks.map(function (w) {
         var bw = function (n, col) { return '<div style="height:12px;width:' + Math.round(n / mx * 100) + '%;min-width:' + (n ? 3 : 0) + 'px;background:' + col + ';border-radius:3px"></div>'; };
@@ -2129,7 +2129,7 @@
           big(r.hub.people, 'people signed up in the Hub', r.hub.spots + ' spots · ' + r.hub.firstTimers + ' never on SignUp.com') +
           big(r.hub.peopleActive, 'still on a spot', r.hub.active + ' spots active') +
           big(r.migrated.people, 'moved from SignUp.com', r.migrated.spots + ' spots, Dec 1 (not counted as Hub sign-ups)') + '</div>' +
-        '<p class="small muted" style="margin:8px 0 0">' + (r.days ? 'Last ' + r.days + ' days, by when it happened.' : 'Everything since the Hub sign-up started.') + ' Read only.</p></div>' +
+        '<p class="small muted" style="margin:8px 0 0">' + (r.days ? (r.days === 1 ? 'Past 24 hours' : 'Last ' + r.days + ' days') + ', by when it happened.' : 'Everything since the Hub sign-up started.') + ' Read only.</p></div>' +
         '<div class="card wide"><b>How people got their spot</b>' + row('Signed up themselves', r.how.self) + row('Added by an admin', r.how.admin) + row('Moved by an admin', r.how.moved, '(to another stand or game)') + row('Moved up from a waitlist', r.how.waitlist) + row('Got a spot handed to them', r.how.handoff) +
           (r.leadDays ? '<p class="small muted" style="margin:6px 0 0">Volunteers sign up a median of <b>' + r.leadDays.median + ' days</b> before the game (average ' + r.leadDays.avg + ').</p>' : '') + '</div>' +
         '<div class="card wide"><b>Drops and hand-offs</b>' + row('Dropped their spot', r.out.selfDrop) + row('Late drops', r.out.late, '(inside the late-drop window)') + row('Removed by an admin', r.out.removed) + row('Handed off', r.out.handedOff) + row('Stand or game canceled', r.out.standCanceled) + '</div>' +
