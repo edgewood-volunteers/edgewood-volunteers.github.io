@@ -1781,7 +1781,7 @@
         '<h2 style="margin-top:16px">Sign-up</h2><label class="msck"><input type="checkbox" id="msoa"> Open sign-up at a set time</label>' +
         '<input type="datetime-local" id="msgl" disabled>' +
         '<label class="mslab">Lock sign-up<select id="mslk">' + lockO + '</select></label>' +
-        '<label class="mslab">Status<select id="msst"><option value="Auto">Auto (follow open and lock)</option><option value="Open">Open now</option><option value="Locked">Locked now</option></select></label>' +
+        '<label class="mslab">Status<select id="msst"><option value="Auto">Auto (follow open and lock)</option><option value="Open">Open now</option><option value="Locked">Closed now</option></select></label>' +
         '<p class="small muted">Not set to open at a time = open as soon as you save. Lock = no new sign-ups or self-cancels after that (hand-offs still work). Status overrides both.</p>' +
         '<label class="mslab">Notes for this game (volunteers see them on the board)<textarea id="msnt" maxlength="5000" placeholder="Parking, where to check in, what to wear…"></textarea></label></div>' +
         '<div class="card"><h2>Stands</h2><p class="small muted" id="mshint"></p><datalist id="mspl"></datalist><div id="msstands"></div><button class="btn" id="msadd">+ Add stand</button>' +
