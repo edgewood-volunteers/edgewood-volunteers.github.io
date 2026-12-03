@@ -2134,7 +2134,7 @@
       r.games.forEach(function (g) { var o = g.q - g.f; open += o; if (o > 0) need++; });
       var o = adminBar() + '<div class="card wide"><div class="row"><button class="btn sm" id="gback">← Back</button><b>All games at a glance</b><span class="small muted">' + r.games.length + ' games · ' + open + ' open spots · ' + need + ' need help</span></div>' +
         (flash ? '<p style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<p class="err" id="glmsg"></p>' +
-        '<p class="small muted" style="margin:6px 0 0">Permit = alcohol-permit spots. Locked = no new sign-ups or self-cancels (hand-offs and admins still work).' + (can ? '' : ' Locking needs a Manager or Full admin.') + '</p></div>';
+        '<p class="small muted" style="margin:6px 0 0">Permit = alcohol-permit spots. Closed = no new sign-ups or self-drops (hand-offs and admins still work).' + (can ? '' : ' Locking needs a Manager or Full admin.') + '</p></div>';
       if (!r.games.length) o += '<div class="card"><p class="muted">No upcoming Hub games.</p></div>';
       r.games.forEach(function (g, i) {
         o += '<div class="card wide"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>' + esc(g.day) + ' · ' + esc(g.name) + '</b> ' + stTag(g) + '</span>' +
