@@ -643,8 +643,8 @@
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(7,10,18,.92);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px';
     ov.innerHTML = '<div style="background:#fff;color:#111827;border-radius:24px;padding:22px;max-width:380px;width:100%;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5);font-family:Inter,sans-serif">' +
       '<div style="font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#b45309">Edgewood Volunteer Hub</div>' +
-      '<div style="font-size:22px;font-weight:800;margin:6px 0 2px">Scan to volunteer</div>' +
-      '<div style="font-size:14px;color:#4b5563;margin-bottom:12px">Point a phone camera at the code.' + (mine ? ' It\'s your invite link: new people who sign up with it count for you.' : '') + '</div>' +
+      '<div style="font-size:22px;font-weight:800;margin:6px 0 2px">' + (mine ? 'Be my Plus One' : 'Scan to volunteer') + '</div>' +
+      '<div style="font-size:14px;color:#4b5563;margin-bottom:12px">Point a phone camera at the code.' + (mine ? ' It\'s your Plus One link: new people who sign up with it count for you.' : '') + '</div>' +
       (mine ? '<div id="shqr" style="width:100%;max-width:300px;aspect-ratio:1;margin:0 auto;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:13px">Drawing the code…</div>'
             : '<img src="' + (window.HUB_ASSETS || '') + 'qr-hub.svg" alt="QR code for edgewood-volunteers.github.io" style="width:100%;max-width:300px;aspect-ratio:1;image-rendering:pixelated;display:block;margin:0 auto">') +
       '<div style="font-size:14px;color:#4b5563;margin:10px 0 14px;word-break:break-all">' + esc(SHARE_URL.replace(/^https:\/\//, '')) + '</div>' +
@@ -663,7 +663,7 @@
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
     document.getElementById('shx').onclick = close;
     var sg = document.getElementById('shgo');
-    if (sg) sg.onclick = function () { navigator.share({ title: 'Edgewood Volunteer Hub', text: mine ? 'Come volunteer with Edgewood at IU games, graduation and the Auditorium! Sign up with my link:' : 'Volunteer with Edgewood at IU games, graduation and the Auditorium. Sign up here:', url: SHARE_URL }).catch(function () {}); };
+    if (sg) sg.onclick = function () { navigator.share({ title: 'Edgewood Volunteer Hub', text: mine ? 'I volunteer with Edgewood at IU games — come be my Plus One! It\'s easy to sign up and you pick your own shifts:' : 'Volunteer with Edgewood at IU games, graduation and the Auditorium. Sign up here:', url: SHARE_URL }).catch(function () {}); };
     document.getElementById('shcopy').onclick = function () {
       var b = this; var done = function () { b.textContent = 'Copied!'; setTimeout(function () { b.textContent = 'Copy link'; }, 1800); };
       try { navigator.clipboard.writeText(SHARE_URL).then(done, function () { prompt('Copy this link:', SHARE_URL); }); } catch (e) { prompt('Copy this link:', SHARE_URL); }
@@ -671,13 +671,20 @@
   }
 
   /** Dec 3 (Nick): invite promo card. Counts come from People › Invited by; a credit is earned once the new person's first shift is approved. */
-  function inviteCard(iv) {
+  function inviteCard(iv) {   // Dec 3 (Nick): Plus One Program. C = nobody yet, D = scoreboard once they've brought someone in
     var list = iv.invited || [], n = list.length, e = iv.earned || 0;
-    return '<div class="card"><span class="kicker">Invite friends · win a prize</span>' +
-      '<p class="small" style="margin:6px 0 10px">Bring someone new to the Hub. Once they work their first shift, it counts for you toward the prize. Adding your spouse or student to your account counts too.</p>' +
-      (n ? '<div class="small" style="margin-bottom:8px"><b>' + e + '</b> earned' + (n > e ? ' · ' + (n - e) + ' waiting on a first shift' : '') + '</div>' +
-        '<div class="small muted" style="margin-bottom:10px">' + list.map(function (x) { return (x.earned ? '✓ ' : '') + esc(x.name); }).join(', ') + '</div>' : '') +
-      '<button class="btn primary sharehub" style="width:100%">Share my invite link</button></div>';
+    var K = '<div class="kicker" style="letter-spacing:.11em"><span style="color:#D97706">Plus One Program</span> ' + (n ? '🔥' : '🎺') + '</div>';
+    var H2 = function (t) { return '<div style="font-size:19px;font-weight:800;line-height:1.25;margin:6px 0 8px">' + t + '</div>'; };
+    var BTN = '<button class="btn primary sharehub" style="width:100%">Share my Plus One link</button>';
+    if (!n) return '<div class="card">' + K + H2('Every stand runs better with one more.') +
+      '<p class="small" style="margin:0 0 14px;line-height:1.5">Know someone who\'d be great at a game? Send them your link. When they work their first shift, you earn a reward. Adding family to your account counts too.</p>' + BTN + '</div>';
+    var hi = function (x) { return '<span style="color:#D97706">' + x + '</span>'; };
+    return '<div class="card">' + K +
+      H2(e ? 'You\'ve brought in ' + hi(n) + ', and ' + hi(e) + (e === 1 ? ' has' : ' have') + ' earned you ' + (e === 1 ? 'a reward' : 'rewards') + '!'
+           : 'You\'ve brought in ' + hi(n) + '! Rewards land when they work their first shift.') +
+      '<div style="height:8px;border-radius:99px;background:rgba(148,163,184,.25);overflow:hidden;margin:2px 0 10px"><i style="display:block;height:100%;width:' + Math.round(100 * e / n) + '%;background:linear-gradient(90deg,#F5B700,#22C55E);border-radius:99px"></i></div>' +
+      '<div class="small" style="line-height:1.7;margin-bottom:6px">' + list.map(function (x) { return x.earned ? '<span style="color:#16A34A;font-weight:700">✓</span> ' + esc(x.name) : '<span class="muted">⏳ ' + esc(x.name) + ' (waiting on a first shift)</span>'; }).join(' &nbsp;·&nbsp; ') + '</div>' +
+      '<p class="small muted" style="margin:0 0 14px">Keep it going. There\'s no limit.</p>' + BTN + '</div>';
   }
   function wireFooter() {
   }
