@@ -396,6 +396,7 @@
   }
 
   function signIn(note) {
+    INVITE_URL = '';   // Dec 3: the sign-in page shares the plain Hub link, never the last person's invite link
     // Nov 21 (Nick): "first time here?" video links for each section of the sign-in page (open in a new tab)
     var watch = function (slug, label) { return '<a class="watch" href="/help/' + slug + '/" target="_blank" rel="noopener"><span class="play">▶</span> ' + esc(label) + '</a>'; };
     if (!document.getElementById('watchcss')) { var wc = document.createElement('style'); wc.id = 'watchcss';
@@ -633,21 +634,28 @@
   }
   // Nov 21 (Nick): "Share the Hub" in every footer: a QR code someone can scan off your screen, plus share / copy the link.
   // Always the public Hub address (never a personal link or the sandbox), so sharing never hands out anyone's access.
+  // Dec 3 (invite promo): signed in, the same screen shares YOUR invite link (…/?ref=CODE) with a QR drawn for it.
+  var INVITE_URL = '';
   function shareHub() {
-    var SHARE_URL = 'https://edgewood-volunteers.github.io/';
+    var SHARE_URL = INVITE_URL || 'https://edgewood-volunteers.github.io/', mine = !!INVITE_URL;
     var old = document.getElementById('shareov'); if (old) old.remove();
     var ov = document.createElement('div'); ov.id = 'shareov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Share the Hub');
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(7,10,18,.92);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px';
     ov.innerHTML = '<div style="background:#fff;color:#111827;border-radius:24px;padding:22px;max-width:380px;width:100%;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5);font-family:Inter,sans-serif">' +
       '<div style="font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#b45309">Edgewood Volunteer Hub</div>' +
       '<div style="font-size:22px;font-weight:800;margin:6px 0 2px">Scan to volunteer</div>' +
-      '<div style="font-size:14px;color:#4b5563;margin-bottom:12px">Point a phone camera at the code.</div>' +
-      '<img src="' + (window.HUB_ASSETS || '') + 'qr-hub.svg" alt="QR code for edgewood-volunteers.github.io" style="width:100%;max-width:300px;aspect-ratio:1;image-rendering:pixelated;display:block;margin:0 auto">' +
-      '<div style="font-size:14px;color:#4b5563;margin:10px 0 14px">edgewood-volunteers.github.io</div>' +
+      '<div style="font-size:14px;color:#4b5563;margin-bottom:12px">Point a phone camera at the code.' + (mine ? ' It\'s your invite link: new people who sign up with it count for you.' : '') + '</div>' +
+      (mine ? '<div id="shqr" style="width:100%;max-width:300px;aspect-ratio:1;margin:0 auto;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:13px">Drawing the code…</div>'
+            : '<img src="' + (window.HUB_ASSETS || '') + 'qr-hub.svg" alt="QR code for edgewood-volunteers.github.io" style="width:100%;max-width:300px;aspect-ratio:1;image-rendering:pixelated;display:block;margin:0 auto">') +
+      '<div style="font-size:14px;color:#4b5563;margin:10px 0 14px;word-break:break-all">' + esc(SHARE_URL.replace(/^https:\/\//, '')) + '</div>' +
       '<div style="display:flex;gap:8px">' + (navigator.share ? '<button id="shgo" style="flex:1;min-height:46px;border:0;border-radius:12px;background:#f2c230;color:#1a1300;font:700 15px Inter,sans-serif;cursor:pointer">Share link</button>' : '') +
       '<button id="shcopy" style="flex:1;min-height:46px;border:1px solid #d1d5db;border-radius:12px;background:#fff;color:#111827;font:700 15px Inter,sans-serif;cursor:pointer">Copy link</button></div>' +
       '<button id="shx" style="margin-top:10px;background:none;border:0;color:#6b7280;font:600 14px Inter,sans-serif;cursor:pointer;padding:8px">Close</button></div>';
     document.body.appendChild(ov);
+    if (mine) {   // QR for the personal link; falls back to the plain Hub QR if the library can't load
+      var drawQr = function () { var box = document.getElementById('shqr'); if (!box) return; try { var qr = window.qrcode(0, 'M'); qr.addData(SHARE_URL); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); var sv = box.querySelector('svg'); if (sv) { sv.style.width = '100%'; sv.style.height = '100%'; } } catch (e) { box.innerHTML = '<img src="' + (window.HUB_ASSETS || '') + 'qr-hub.svg" alt="" style="width:100%">'; } };
+      if (window.qrcode) drawQr(); else { var qs = document.createElement('script'); qs.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'; qs.onload = drawQr; qs.onerror = function () { window.qrcode = null; drawQr(); }; document.body.appendChild(qs); }
+    }
     var lock = null; try { navigator.wakeLock && navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () {}); } catch (e) {}
     var close = function () { try { lock && lock.release(); } catch (e) {} ov.remove(); document.removeEventListener('keydown', esc1); };
     var esc1 = function (e) { if (e.key === 'Escape') close(); };
@@ -655,13 +663,22 @@
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
     document.getElementById('shx').onclick = close;
     var sg = document.getElementById('shgo');
-    if (sg) sg.onclick = function () { navigator.share({ title: 'Edgewood Volunteer Hub', text: 'Volunteer with Edgewood at IU games, graduation and the Auditorium. Sign up here:', url: SHARE_URL }).catch(function () {}); };
+    if (sg) sg.onclick = function () { navigator.share({ title: 'Edgewood Volunteer Hub', text: mine ? 'Come volunteer with Edgewood at IU games, graduation and the Auditorium! Sign up with my link:' : 'Volunteer with Edgewood at IU games, graduation and the Auditorium. Sign up here:', url: SHARE_URL }).catch(function () {}); };
     document.getElementById('shcopy').onclick = function () {
       var b = this; var done = function () { b.textContent = 'Copied!'; setTimeout(function () { b.textContent = 'Copy link'; }, 1800); };
       try { navigator.clipboard.writeText(SHARE_URL).then(done, function () { prompt('Copy this link:', SHARE_URL); }); } catch (e) { prompt('Copy this link:', SHARE_URL); }
     };
   }
 
+  /** Dec 3 (Nick): invite promo card. Counts come from People › Invited by; a credit is earned once the new person's first shift is approved. */
+  function inviteCard(iv) {
+    var list = iv.invited || [], n = list.length, e = iv.earned || 0;
+    return '<div class="card"><span class="kicker">Invite friends · win a prize</span>' +
+      '<p class="small" style="margin:6px 0 10px">Bring someone new to the Hub. Once they work their first shift, it counts for you toward the prize. Adding your spouse or student to your account counts too.</p>' +
+      (n ? '<div class="small" style="margin-bottom:8px"><b>' + e + '</b> earned' + (n > e ? ' · ' + (n - e) + ' waiting on a first shift' : '') + '</div>' +
+        '<div class="small muted" style="margin-bottom:10px">' + list.map(function (x) { return (x.earned ? '✓ ' : '') + esc(x.name); }).join(', ') + '</div>' : '') +
+      '<button class="btn primary sharehub" style="width:100%">Share my invite link</button></div>';
+  }
   function wireFooter() {
   }
 
@@ -795,6 +812,8 @@
     out += '</div>';
 
     if (!asAdmin) out += a2hsCard() + gLinkCard(d);
+    INVITE_URL = (!asAdmin && d.invite && d.invite.link) ? d.invite.link : '';
+    if (INVITE_URL) out += inviteCard(d.invite);
     // Quick links
     out += '<div class="card links">' +
       '<button class="li" id="hist"><span class="l">' + ICON.clock + 'Hours history</span>' + ICON.chev + '</button>' +
