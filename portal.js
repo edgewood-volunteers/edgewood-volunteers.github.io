@@ -2458,13 +2458,16 @@
         ok.map(function (o) { return '<option value="' + esc(o.y.key) + '"' + (cur && cur.key === o.y.key ? ' selected' : '') + '>' + esc(o.y.name) + ' · ' + esc(o.q.task.replace(/^\([^)]*\)\s*/, '')) + '</option>'; }).join('') + '</select>' +
         '<span class="small muted">Same access as the lead.</span>' : '<b>' + esc(cur ? cur.name : 'None') + '</b>') + '</div>';
   }
+  /** Dec 8 (Nick): green ATC badge for anyone with an alcohol permit on file (good on the game day).
+   *  On a Non-permit spot it says so, so an admin can move them to a Permit spot. */
+  function atcBadge(x) { return x.atc ? ' <span title="ATC alcohol permit on file" style="background:#16a34a;color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle">&#10003; ATC</span>' : ''; }
   function rosterChair(st, p) {
     var edit = !st.canceled && adminLevel() >= 2, o = '', meta = esc(p.time) + (p.permit ? ' · permit' : '');
     var op = function (k, label, x) { return '<button class="btn sm rop" data-op="' + k + '" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (k === 'time' ? ' data-task="' + esc(p.task) + '"' : '') + '>' + label + '</button>'; };
     p.people.forEach(function (x) {
       o += '<div style="border:2px solid #F5B700;background:#FEF3C7;border-radius:12px;padding:12px 14px;margin:10px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">' + crown_() +
         '<span style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px"><span class="small" style="color:#b45309;font-weight:bold;letter-spacing:.06em">STAND LEAD</span>' +
-        '<span style="font-size:1.35em;font-weight:bold">' + esc(x.name) + (x.minor ? ' <span class="small muted">(minor)</span>' : '') + '</span>' +
+        '<span style="font-size:1.35em;font-weight:bold">' + esc(x.name) + (x.minor ? ' <span class="small muted">(minor)</span>' : '') + atcBadge(x) + '</span>' +
         '<span class="small">' + (x.phone ? '<a href="' + telLink(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + meta + (x.hand ? ' · handing off to ' + esc(x.hand) : '') + '</span>' +
         (x.custom ? '<span class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</span>' : '') + rosterReq(x, edit) + '</span>' +
         '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' +
@@ -2498,10 +2501,14 @@
         var rk = function (p) { return p.lead ? 0 : p.permit ? 1 : /non-?permit|no permit/i.test(p.task) ? 2 : 3; };
         st.positions.slice().sort(function (a, b) { return rk(a) - rk(b); }).forEach(function (p) {
           if (p.lead) { o += rosterChair(st, p); return; }
+          var np = !p.permit, natc = np ? p.people.filter(function (x) { return x.atc; }).length : 0;
           o += '<div style="margin:10px 0 4px"><b>' + esc(p.task.replace(/^\([^)]*\)\s*/, '')) + '</b> <span class="small muted">' + esc(p.time) + ' · ' + p.people.length + ' of ' + p.q +
-            (p.permit ? ' · permit' : '') + (p.lead ? ' · lead' : '') + '</span></div>';
+            (p.permit ? ' · permit' : '') + (p.lead ? ' · lead' : '') + '</span>' +
+            (natc ? ' <span class="small" style="color:#16a34a;font-weight:bold">· ' + natc + ' with ATC</span>' : '') + '</div>';
           p.people.forEach(function (x) {
-            o += '<div class="hrow"><span>' + esc(x.name) + (x.minor ? ' <span class="small muted">(minor)</span>' : '') +
+            var flag = np && x.atc;
+            o += '<div class="hrow"' + (flag ? ' style="border-left:4px solid #16a34a;padding-left:8px"' : '') + '><span>' + esc(x.name) + (x.minor ? ' <span class="small muted">(minor)</span>' : '') + atcBadge(x) +
+              (flag ? '<div class="small" style="color:#16a34a;font-weight:bold">Has a permit · could move to a Permit spot</div>' : '') +
               '<div class="small muted">' + (x.phone ? '<a href="' + telLink(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + esc(x.credit || 'credit on file') + (x.program ? ' · ' + esc(x.program) : '') +
               (x.hand ? ' · handing off to ' + esc(x.hand) : '') + (x.by ? ' · by ' + esc(x.by) : '') + '</div>' +
               (x.co ? '<div class="small" style="color:#b45309;font-weight:bold">CO-LEAD</div>' : '') +
