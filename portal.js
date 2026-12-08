@@ -1024,17 +1024,42 @@
         var box = document.getElementById('xact');
         box.innerHTML = '<div style="border:1px solid #c7d2fe;background:#eef2ff;color:#1f2937;border-radius:10px;padding:10px;margin-top:8px"><b>Who\'s taking it?</b>' +
           (saved.length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + saved.map(function (e) { return '<button class="btn sm hpick" data-code="' + esc(e.code) + '">' + esc(e.first || fmtCode(e.code)) + '</button>'; }).join('') + '</div>' : '') +
-          '<input id="hmail" type="email" placeholder="' + (saved.length ? 'Or their email' : 'Their email') + '"><div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary sm" id="hgo">Send</button><button class="btn sm" id="hno">Cancel</button></div>' +
+          '<input id="hmail" type="text" autocomplete="off" placeholder="' + (saved.length ? 'Or their name, phone or email' : 'Their name, phone or email') + '"><div id="hres" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div><div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary sm" id="hgo">Send</button><button class="btn sm" id="hno">Cancel</button></div>' +
           '<p class="small" style="color:#4b5563">Someone saved on this phone, or who shares your email, gets it right away. Anyone else gets an email and has to accept; until then it stays yours.</p><p class="err" id="hmsg"></p></div>';
         var send = function (to, b) {
           b.disabled = true; var t0 = b.textContent; b.textContent = 'Sending…';
           call('hubHand', rq({ key: x.key, to: to })).then(function (r) {
             if (r.status === 'confirm') { box.innerHTML = '<p class="small">We emailed you a link to confirm the hand-off.</p>'; return; }
+            if (r.status === 'pick') {   // that email is shared by several people: pick who
+              b.disabled = false; b.textContent = t0;
+              document.getElementById('hmsg').innerHTML = '<span style="color:#1f2937">That email is shared. Who is taking it?</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' +
+                r.people.map(function (p) { return '<button class="btn sm hwho" data-p="' + esc(p.personId) + '">' + esc(p.first + (p.li ? ' ' + p.li + '.' : '')) + '</button>'; }).join('') + '</div>';
+              on('.hwho', 'click', function () { send({ email: to.email, personId: this.getAttribute('data-p') }, this); });
+              return;
+            }
             after(r.status === 'done' ? 'Handed off to ' + r.to + '.' : 'Asked ' + r.to + '. It stays yours until they accept.');
           }).catch(function (e) { b.disabled = false; b.textContent = t0; document.getElementById('hmsg').textContent = e.message; });
         };
         on('.hpick', 'click', function () { send({ code: this.getAttribute('data-code') }, this); });
-        on('#hgo', 'click', function () { var em = document.getElementById('hmail').value.trim(); if (!/@/.test(em)) { document.getElementById('hmsg').textContent = 'Type their email, or tap someone saved on this phone.'; return; } send({ email: em }, this); });
+        var hres = [], hq = 0, htimer = null;
+        var showRes = function (r, q) {
+          hres = r.people || []; var el = document.getElementById('hres'); if (!el) return;
+          el.innerHTML = hres.map(function (p) { return '<button class="btn sm hres" style="text-align:left" data-p="' + esc(p.personId) + '">' + esc(p.name) + (p.shared ? ' <span class="small">· shares your email</span>' : '') + '</button>'; }).join('') +
+            (r.need ? '' : !hres.length ? '<p class="small" style="color:#4b5563">Nobody on the volunteer list matches \u201c' + esc(q) + '\u201d. Check it, or try their email.</p>' : r.more ? '<p class="small" style="color:#4b5563">More match. Type more of the last name.</p>' : '');
+          on('.hres', 'click', function () { send({ personId: this.getAttribute('data-p') }, this); });
+        };
+        on('#hmail', 'input', function () {
+          var q = this.value.trim(); clearTimeout(htimer); document.getElementById('hmsg').textContent = '';
+          var dg = q.replace(/\D/g, ''), isPh = /^[\d\s().+\-]+$/.test(q);
+          if (/@/.test(q) || (isPh ? dg.replace(/^1(?=\d{10}$)/, '').length !== 10 : q.split(/\s+/).length < 2)) { showRes({ people: [], need: true }, q); return; }
+          htimer = setTimeout(function () { var n = ++hq; call('hubHandSearch', rq({ q: q })).then(function (r) { if (n === hq) showRes(r, q); }).catch(function (e) { document.getElementById('hmsg').textContent = e.message; }); }, 350);
+        });
+        on('#hgo', 'click', function () {
+          var em = document.getElementById('hmail').value.trim();
+          if (/@/.test(em)) return send({ email: em }, this);
+          if (hres.length === 1) return send({ personId: hres[0].personId }, this);
+          document.getElementById('hmsg').textContent = hres.length ? 'Tap who is taking it in the list.' : 'Type their first and last name, full phone number or email, or tap someone saved on this phone.';
+        });
         on('#hno', 'click', function () { box.innerHTML = ''; });
       });
     }
@@ -1065,12 +1090,24 @@
           (r.lead && !c.me && c.phone ? '<span class="acts" style="display:flex;gap:4px;align-self:center;flex-shrink:0"><a class="btn sm" style="height:auto" href="' + telLink(c.phone) + '">Call</a><a class="btn sm" href="' + telLink(c.phone, 'sms', hiText(c.first + (c.parent ? '\'s parent' : ''), r.me, ', your stand lead for ' + r.stand + ' on ' + r.date)) + '" style="height:auto">Text</a></span>' : '') + '</div>';
       });
       // Dec 2 (Nick): open spots on the stand, so the crew can see what's left; leads can send an invite to fill one.
+      // Dec 6 (Nick): early-access leads, before sign-up opens: Invite holds the seat for one person (r.inv, section 66 on the Hub).
+      var hold = !!(r.lead && r.inv && r.inv.on);
       if (r.fill && r.fill.open && r.fill.open.length) {
-        o += '<div style="margin-top:10px"><b>Still open</b> <span class="small muted">(' + r.fill.f + ' of ' + r.fill.q + ' filled)</span>' + r.fill.open.map(function (s, i) {
-          return '<div class="hrow" style="align-items:center"><span><b style="color:#b45309">' + s.n + ' open</b> · ' + esc(s.pos) + '<div class="small muted">' + esc(s.time) + (s.permit ? ' · alcohol permit' : s.lead ? '' : ' · adults or students') + '</div></span>' +
-            (r.lead ? '<a class="btn sm crinv" href="#" data-i="' + i + '" style="flex-shrink:0">Invite</a>' : '') + '</div>';
-        }).join('') + (r.lead ? '<p class="small muted" style="margin:4px 0 0">Invite opens a text (or your share menu) with a link to this game. They still sign up themselves, with their own paperwork.</p>' : '') + '</div>';
+        o += '<div style="margin-top:10px"><b>Still open</b> <span class="small muted">(' + r.fill.f + ' of ' + r.fill.q + ' filled' + (r.fill.held ? ', ' + r.fill.held + ' held for invites' : '') + ')</span>' + r.fill.open.map(function (s, i) {
+          return '<div class="hrow" style="align-items:center"><span><b style="color:#b45309">' + s.n + ' open</b> · ' + esc(s.pos) + '<div class="small muted">' + esc(s.time) + (s.permit ? ' · alcohol permit' : s.lead ? '' : ' · adults or students') + (s.held ? ' · ' + s.held + ' held' : '') + '</div></span>' +
+            (r.lead ? '<a class="btn sm crinv" href="#" data-i="' + i + '" style="flex-shrink:0">' + (hold ? 'Invite + hold' : 'Invite') + '</a>' : '') + '</div>';
+        }).join('') + (r.lead ? '<p class="small muted" style="margin:4px 0 0">' + (hold ? (r.inv.open ? 'Invite + hold' : 'Sign-up isn\'t open yet. Invite + hold') + ' saves that seat for one person and opens a text (or your share menu) with their own link. It\'s theirs once they accept with their own sign-in and paperwork. The hold lasts 24 hours, or until 24 hours after sign-up opens' + (r.inv.opens && !r.inv.open ? ' (' + esc(r.inv.opens) + ')' : '') + ', whichever is later. Then the seat goes back to everyone.'
+          : 'Invite opens a text (or your share menu) with a link to this game. They still sign up themselves, with their own paperwork.') + '</p>' : '') + '</div>';
       } else if (r.fill && r.fill.q) o += '<p class="small" style="margin-top:10px"><span class="pill" style="background:#DCFCE7;color:#14532D;font-weight:bold">Full · ' + r.fill.f + ' of ' + r.fill.q + '</span></p>';
+      if (r.lead && r.inv) {
+        var il = r.inv.list || [];
+        o += '<div style="margin-top:10px"><b>Lead invites</b> <span class="small muted">(' + r.inv.used + (r.inv.unlimited ? ' sent' + (r.inv.open ? ', no limit now that sign-up is open' : '') : ' of ' + r.inv.limit + ' used') + ')</span>' +
+          (r.inv.why ? '<p class="small muted" style="margin:4px 0 0">' + esc(r.inv.why) + '</p>' : '') +
+          il.map(function (v) {
+            return '<div class="hrow" style="align-items:center"><span>' + esc(v.pos) + '<div class="small muted">' + esc(/^Accepted/.test(v.status) ? v.status + ' by ' + v.to : v.status) + (v.mineInv ? '' : ' · from ' + esc(v.by)) + '</div></span>' +
+              (/^Waiting/.test(v.status) ? '<a class="btn sm crinvx" href="#" data-id="' + esc(v.id) + '" style="flex-shrink:0">Take back</a>' : '') + '</div>';
+          }).join('') + '<p class="err small" id="crinvmsg"></p></div>';
+      }
       if (r.leadLocked) o += '<p class="small" style="border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:8px 10px;margin-top:10px"><b>You\'re the ' + (r.coLeadMe ? 'co-lead' : 'lead') + ' here.</b> To see phone numbers, Call / Text and the co-lead picker, sign in with your volunteer code or with Google (this phone is signed in by email only). <a href="#" id="crgetcode">Email me my code</a></p>';
       if (r.lead && r.crew.some(function (c) { return !c.me && !c.phone; })) o += '<p class="small err">No phone on file: ' + r.crew.filter(function (c) { return !c.me && !c.phone; }).map(function (c) { return esc(c.name); }).join(', ') + '</p>';
       return o + '</div>';
@@ -1078,9 +1115,31 @@
     function wireCrew(r, myKey, rq, reload) {
       on('.crinv', 'click', function (e) {
         e.preventDefault(); var s = r.fill.open[+this.getAttribute('data-i')], url = toSite(r.link);
+        if (r.inv && r.inv.on) {   // Dec 6: hold the seat first, then share that person's own link
+          var b = this, im = document.getElementById('crinvmsg'); b.textContent = 'Holding…'; b.style.pointerEvents = 'none';
+          call('leadInvite', rq({ key: myKey, task: s.task })).then(function (x) {
+            var t = 'Hi! I saved you a ' + x.pos + ' spot on my stand (' + x.stand + ') for ' + x.game + ' on ' + x.date + (x.time && !/TBD/.test(x.time) ? ' (' + x.time + ')' : '') + (x.permit ? '. It needs an alcohol permit' : '') +
+              '. It\'s held just for you for now. Tap to grab it: ' + toSite(x.link);
+            // The hold takes a few seconds, so the share menu needs a fresh tap (phones only open it straight from a tap).
+            b.textContent = 'Held'; if (!im) return reload();
+            im.className = 'small'; im.innerHTML = '<span style="color:#1e7e34;font-weight:bold">Seat held. Now send them their link:</span><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' +
+              '<a class="btn primary sm" id="crinvsend" href="#">' + (navigator.share ? 'Share link' : 'Text it') + '</a><a class="btn sm" id="crinvcopy" href="#">Copy</a><a class="btn sm" id="crinvdone" href="#">Done</a></div>';
+            on('#crinvsend', 'click', function (ev) { ev.preventDefault(); if (navigator.share) navigator.share({ text: t }).catch(function () {}); else location.href = smsHref([], t); });
+            on('#crinvcopy', 'click', function (ev) { ev.preventDefault(); var c = this; try { navigator.clipboard.writeText(t).then(function () { c.textContent = 'Copied'; }); } catch (x) { window.prompt('Copy this:', t); } });
+            on('#crinvdone', 'click', function (ev) { ev.preventDefault(); reload(); });
+          }).catch(function (err) { b.textContent = 'Invite + hold'; b.style.pointerEvents = ''; if (im) im.textContent = err.message; });
+          return;
+        }
+        if (r.invRef) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'inv=' + encodeURIComponent(r.invRef);   // Dec 6: who shared it (invite stats)
+        call('inviteShared', rq({ key: myKey, task: s.task })).catch(function () {});
         var msg = 'Hi! We still need ' + s.n + ' ' + s.pos + (s.n > 1 ? ' spots' : '') + ' at ' + r.stand + ' for ' + r.game + ' on ' + r.date + (s.time && !/TBD/.test(s.time) ? ' (' + s.time + ')' : '') + '. Want to work it with us? Grab a spot here: ' + url;
         if (navigator.share) { navigator.share({ text: msg }).catch(function () {}); return; }
         location.href = smsHref([], msg);
+      });
+      on('.crinvx', 'click', function (e) {
+        e.preventDefault(); var b = this, im = document.getElementById('crinvmsg'); b.textContent = 'Taking back…'; b.style.pointerEvents = 'none';
+        call('leadInviteWithdraw', rq({ key: myKey, id: b.getAttribute('data-id') })).then(function () { reload(); })
+          .catch(function (err) { b.textContent = 'Take back'; b.style.pointerEvents = ''; if (im) im.textContent = err.message; });
       });
       on('#crgetcode', 'click', function (e) { e.preventDefault(); codeEmail((activeEntry() || {}).email || ''); });
       on('#crewtxt', 'click', function () { this.href = smsHref(r.__nums, 'Hi, this is ' + r.me + ', your ' + (r.coLeadMe ? 'co-lead' : 'stand lead') + ' for ' + r.stand + ' at ' + r.game + ' on ' + r.date + '. '); });
@@ -1196,7 +1255,7 @@
     var p0 = qs.get('p'), r0 = qs.get('hub'), s0 = qs.get('su'), d0 = qs.get('d') || '';
       state.admin = true;
       if (p0) return adminView(p0);
-      var t0 = qs.get('tool'), T0 = { home: adminToolsHome, review: toolReview, family: toolFamily, cancel: toolCancel, sheets: toolSheets, logs: toolLogs, noshows: toolNoShows, walkin: toolWalkIn, health: toolHealth, perms: toolPerms, glance: toolGlance, stats: function () { toolStats(0); } };
+      var t0 = qs.get('tool'), T0 = { home: adminToolsHome, review: toolReview, family: toolFamily, cancel: toolCancel, sheets: toolSheets, logs: toolLogs, noshows: toolNoShows, walkin: toolWalkIn, health: toolHealth, perms: toolPerms, glance: toolGlance, stats: function () { toolStats(0); }, top: function () { toolTop(0, qs.get('by') === 'events' ? 'events' : 'hours'); } };
       if (t0 && T0[t0]) return T0[t0]();
       if (qs.get('ms')) { state.canManage = adminLevel() >= 3; return adminManage(qs.get('ev') || '', d0); }
       if (r0 && d0) return adminRoster(r0, d0);
@@ -2077,7 +2136,7 @@
     homeCall('adminHubGames').then(function (r) {
       adminLevelSet(r);
       state.canManage = !!r.manage && adminLevel() >= 3;   // Hubs with section 32 (Manage stands in the admin view); Manager and up
-      var mb = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">' + (state.canManage ? '<button class="btn primary" id="mstands">Manage stands: create or edit a Hub game</button>' : '') + '<button class="btn" id="glance">All games at a glance</button><button class="btn" id="hstats">Hub stats</button></div>';
+      var mb = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">' + (state.canManage ? '<button class="btn primary" id="mstands">Manage stands: create or edit a Hub game</button>' : '') + '<button class="btn" id="glance">All games at a glance</button><button class="btn" id="hstats">Hub stats</button><button class="btn" id="htop">Top volunteers</button></div>';
       if (!r.games.length) { el.innerHTML = mb + '<p class="muted">No upcoming Hub games.</p>'; on('#mstands', 'click', function () { adminManage(); }); return; }
       el.innerHTML = mb + r.games.map(function (g) {
         return '<div class="hrow"><span><b>' + esc(g.name) + '</b><div class="small muted">' + esc(g.day) + ' · ' + g.f + ' of ' + g.q + ' filled · ' +
@@ -2088,6 +2147,7 @@
       on('#mstands', 'click', function () { adminManage(); });
       on('#glance', 'click', function () { toolGlance(); });
       on('#hstats', 'click', function () { toolStats(0); });
+      on('#htop', 'click', function () { toolTop(0, 'hours'); });
     }).catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); el.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
   }
   // ---------- Dec 2 (59): a renamed (moved) stand. One group text to the crew from the admin's own phone (Nick: group text, not one by one).
@@ -2136,10 +2196,50 @@
         '<div class="card wide"><b>Time requests and co-leads</b>' + row('Time requests approved', r.timeReq.approved) + row('Declined', r.timeReq.declined) + row('Waiting now', r.timeReq.pending) + row('Co-leads on upcoming stands', r.coLeads) + '</div>' +
         '<div class="card wide"><b>By week</b> <span class="small muted">(weeks start Sunday · <span style="color:#16a34a">■</span> sign-ups · <span style="color:#dc2626">■</span> drops · <span style="color:#2563eb">■</span> hand-offs)</span>' + (bars || '<p class="muted">Nothing yet.</p>') + '</div>' +
         '<div class="card wide"><b>Most spots</b>' + (r.top.length ? r.top.map(function (t) { return row(esc(t.name) + (t.first ? ' <span class="pill" style="background:#DCFCE7;color:#14532D;font-size:11px;padding:1px 6px">new</span>' : ''), t.spots); }).join('') : '<p class="muted">Nobody yet.</p>') +
-          '<p class="small muted" style="margin:6px 0 0">New = never signed up on SignUp.com.</p></div>' + (r.logErr ? '<p class="small err">Shift Changes log: ' + esc(r.logErr) + '</p>' : '');
+          '<p class="small muted" style="margin:6px 0 0">New = never signed up on SignUp.com. Spots signed up for, not hours worked: <a href="#" id="stop">see who has worked the most</a>.</p></div>' + (r.logErr ? '<p class="small err">Shift Changes log: ' + esc(r.logErr) + '</p>' : '');
       h(o + footer()); wireAdminBar();
       on('#sback', 'click', adminSearch);
       on('.hsd', 'click', function () { toolStats(+this.getAttribute('data-d')); });
+      on('#stop', 'click', function (e) { e.preventDefault(); toolTop(0, 'hours'); });
+    }).catch(adminFail);
+  }
+  // ---------- admin: top volunteers (Dec 7, Nick): who has worked the most, by approved hours and by number of events
+  function toolTop(days, by, all) {
+    by = by === 'events' ? 'events' : 'hours';
+    adminUrl({ tool: 'top', by: by === 'events' ? 'events' : '' }); state.page = 'Portal admin top'; var tc = state.topCache, hit = tc && tc.days === days && Date.now() - tc.at < 120000;   // sort / show all redraw from the last answer
+    if (!hit) spinner('Adding up hours…');
+    (hit ? Promise.resolve(tc.r) : call('adminTopVolunteers', adminReq({ days: days }))).then(function (r) {
+      adminLevelSet(r); if (!hit) state.topCache = { days: days, at: Date.now(), r: r };
+      var fmtH = function (n) { return (Math.round(n * 10) / 10).toLocaleString(); };
+      var chips = [[0, 'All time'], [-1, 'This school year'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']].map(function (c) { return '<button class="btn sm tvd' + (c[0] === r.days ? ' primary' : '') + '" data-d="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+      var sorts = [['hours', 'By hours'], ['events', 'By events']].map(function (c) { return '<button class="btn sm tvb' + (c[0] === by ? ' primary' : '') + '" data-b="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+      var list = r.people.slice();
+      if (by === 'events') list.sort(function (a, b) { return b.events - a.events || b.hours - a.hours || (a.name < b.name ? -1 : 1); });
+      var top = list[0] ? (by === 'events' ? list[0].events : list[0].hours) : 1, show = all ? list : list.slice(0, 25), rank = 0, prev = null;
+      var rows = show.map(function (p, i) {
+        var val = by === 'events' ? p.events : p.hours; if (val !== prev) { rank = i + 1; prev = val; }   // ties share a rank
+        return '<div style="display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #f1f5f9">' +
+          '<span class="small muted" style="text-align:right">' + rank + '.</span>' +
+          '<div><div>' + esc(p.name) + (p.linked ? '' : ' <span class="small muted" title="This name in the hours database isn\'t linked to anyone in the Hub">(not linked)</span>') + '</div>' +
+            '<div style="height:6px;margin-top:3px;width:' + Math.max(2, Math.round(val / (top || 1) * 100)) + '%;background:' + (by === 'events' ? '#2563eb' : '#16a34a') + ';border-radius:3px"></div></div>' +
+          '<span style="text-align:right;white-space:nowrap"><b>' + (by === 'events' ? p.events + ' event' + (p.events === 1 ? '' : 's') : fmtH(p.hours) + ' hrs') + '</b>' +
+            '<div class="small muted">' + (by === 'events' ? fmtH(p.hours) + ' hrs' : p.events + ' event' + (p.events === 1 ? '' : 's')) + (p.last ? ' · last ' + esc(p.last) : '') + '</div></span></div>';
+      }).join('');
+      var big = function (n, lbl) { return '<div style="flex:1;min-width:120px;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px"><div style="font-size:26px;font-weight:bold;line-height:1.1">' + n + '</div><div class="small"><b>' + lbl + '</b></div></div>'; };
+      var rng = r.days === -1 ? 'This school year (since ' + esc(r.since) + ')' : r.days ? 'Games in the last ' + r.days + ' days (since ' + esc(r.since) + ')' : 'All games in the hours database';
+      var o = adminBar() + '<div class="card wide"><div class="row"><button class="btn sm" id="tback">← Back</button><b>Top volunteers</b><span class="small muted">as of ' + esc(r.asOf) + '</span></div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + chips + '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">' + big(r.totals.people.toLocaleString(), 'volunteers worked') + big(fmtH(r.totals.hours), 'hours worked') + big(r.totals.events.toLocaleString(), 'events') + '</div>' +
+        '<p class="small muted" style="margin:8px 0 0">' + rng + '. Approved hours only: hours still waiting for approval and upcoming sign-ups don\'t count.' + (r.lastGame ? ' Latest game with approved hours: ' + esc(r.lastGame) + '.' : '') + ' Read only.</p></div>' +
+        '<div class="card wide"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>Who has worked the most</b><span style="display:flex;gap:6px">' + sorts + '</span></div>' +
+          (rows || '<p class="muted">No approved hours in this range.</p>') +
+          (!all && list.length > 25 ? '<div style="margin-top:8px"><button class="btn sm" id="tvall">Show all ' + list.length + '</button></div>' : '') +
+          '<p class="small muted" style="margin:6px 0 0">Events = games worked (each game counts once, even with two shifts). Hours include the stand lead admin credit.</p></div>';
+      h(o + footer()); wireAdminBar();
+      on('#tback', 'click', adminSearch);
+      on('.tvd', 'click', function () { toolTop(+this.getAttribute('data-d'), by); });
+      on('.tvb', 'click', function () { toolTop(r.days, this.getAttribute('data-b')); });
+      on('#tvall', 'click', function () { toolTop(r.days, by, true); });
     }).catch(adminFail);
   }
   // ---------- admin: all Hub games at a glance (Nov 29): chairs / permit / non-permit fill, stands, lock toggle
@@ -2474,8 +2574,7 @@
     if (needPerson) html += '<input id="aq" placeholder="Search name, email or phone"><div id="ares"></div><div id="apick" class="small"></div>' + (multi ? '<p class="small muted" style="margin:2px 0">Search and tap each person; add as many as you need, then Add.</p>' : '');
     if (needSpot) html += '<select id="aspot" style="width:100%;padding:8px;margin:6px 0"><option value="">Loading positions…</option></select>';
     if (op === 'add' || op === 'hand') html += '<select id="acr" style="width:100%;padding:8px;margin:6px 0"><option value="">Credit: their student on file</option><option value="General fund">Credit: General fund</option></select>';
-    if (overrides) html += (op === 'hand' ? '' : '<label class="small" style="display:flex;align-items:center;gap:6px;margin:6px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin:0;flex:none" id="aovt"> Override open time / lock</label>') +
-      '<label class="small" style="display:flex;align-items:center;gap:6px;margin:6px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin:0;flex:none" id="aovl"> Override lead rule (logged)</label>' +
+    if (overrides) html += '<label class="small" style="display:flex;align-items:center;gap:6px;margin:6px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin:0;flex:none" id="aovl"> Override lead rule (logged)</label>' +
       '<input id="arsn" placeholder="Paperwork reason (only if their paperwork is missing; logged)" style="display:none">';
     if (op === 'remove') html += '<label class="small" style="display:flex;align-items:center;gap:6px;margin:6px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin:0;flex:none" id="alate"> Count as a late drop (otherwise excused)</label>';
     html += '<input id="anote" placeholder="Note (optional, goes in the log' + (op === 'remove' ? ' and their email' : '') + ')">' +
@@ -2539,7 +2638,6 @@
       if (op === 'add') { body.src = ROSTER.src; body.date = ROSTER.date; body.task = task; }
       if (needSpot) { var v = $('aspot').value; if (!v) { $('amsg').textContent = 'Pick where to move them.'; return; } v = v.split('\u0001'); body.src = v[0]; body.date = v[1]; body.task = v[2]; }
       if ($('acr')) body.credit = $('acr').value;
-      if ($('aovt')) body.ovTime = $('aovt').checked;
       if ($('aovl')) body.ovLead = $('aovl').checked;
       if ($('arsn')) body.reason = $('arsn').value;
       if ($('alate')) body.late = $('alate').checked;
