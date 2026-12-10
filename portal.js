@@ -1607,7 +1607,9 @@
       (r.stands || []).forEach(function (x) { var k = x.date + ' · ' + x.sport; if (!byDate[k]) { byDate[k] = []; groups.push(k); } byDate[k].push(x); });
       var sel = groups.map(function (g) { return '<optgroup label="' + esc(g) + '">' + byDate[g].map(function (x) { return '<option value="' + esc(x.id) + '"' + (keep && keep.id === x.id ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</optgroup>'; }).join('');
       o += '<div class="card"><label class="small">Stand they worked<select id="os">' + (sel ? '<option value="">Pick the game and stand</option>' + sel : '<option value="">No stands in that time</option>') + '</select></label>' +
-        '<label class="small">Full name<input id="on" maxlength="80" autocomplete="off"></label>' +
+        '<label class="small">Find them in the directory (name, email or phone)<div class="row" style="gap:6px"><input id="oq" style="flex:1" autocomplete="off"><button class="btn sm" id="oqgo">Search</button></div></label>' +
+        '<div id="ohits"></div><p id="opick" class="small ok" style="font-weight:700"></p>' +
+        '<label class="small">Full name (or type it if they\'re new)<input id="on" maxlength="80" autocomplete="off"></label>' +
         '<label class="small">Email (optional; matches their volunteer record)<input id="oe" type="email"></label>' +
         '<label class="small">Phone (optional)<input id="op" type="tel"></label>' +
         '<div class="row" style="gap:10px"><label class="small" style="flex:1">Time in<input id="oi" type="time"></label><label class="small" style="flex:1">Time out<input id="oo" type="time"></label></div>' +
@@ -1616,7 +1618,33 @@
         '<p id="ohrs" class="small muted"></p>' +
         '<button class="btn primary" id="ogo">Add hours</button><p id="omsg" class="small"></p></div>';
       h(o + footer()); toolWire(); if (typeof flash === 'string') toolMsg(flash);
-      var v = function (i) { return document.getElementById(i).value; };
+      var v = function (i) { return document.getElementById(i).value; }, pickId = '';
+      var unpick = function () { pickId = ''; document.getElementById('opick').textContent = ''; };
+      var pick = function (p) {
+        pickId = p.personId;
+        document.getElementById('on').value = p.name; document.getElementById('oe').value = p.email || ''; document.getElementById('op').value = p.phone || '';
+        var kids = String(p.students || '').split(/\s*(?:[,;\/&]|\band\b)\s*/).filter(Boolean);
+        if (kids.length === 1 && !v('oc')) document.getElementById('oc').value = kids[0];
+        document.getElementById('opick').textContent = '✓ ' + p.name + ' (' + p.personId + ')' + (kids.length > 1 ? '. Students on file: ' + p.students : '');
+      };
+      if (keep && keep.person) pick(keep.person);
+      var search = function () {
+        var q = v('oq').trim(), box = document.getElementById('ohits');
+        if (q.length < 3) { box.innerHTML = '<p class="small muted">Type at least 3 letters, an email, or 4+ digits of a phone number.</p>'; return; }
+        box.innerHTML = '<div class="spin"></div>';
+        call('adminSearch', adminReq({ q: q })).then(function (x) {
+          var hits = x.hits || [];
+          if (!hits.length) { box.innerHTML = '<p class="small muted">No one found. Type their name below and they\'ll be added as new.</p>'; return; }
+          box.innerHTML = hits.map(function (p, i) { return '<button class="hit" data-i="' + i + '"><b>' + esc(p.name) + '</b>' + (p.status !== 'Active' ? ' <span class="small muted">(' + esc(p.status) + ')</span>' : '') +
+            '<div class="small muted">' + esc([p.personId, p.email, p.phone, p.students].filter(Boolean).join(' · ')) + '</div></button>'; }).join('') + (x.more ? '<p class="small muted">' + x.more + ' more: type more of the name.</p>' : '');
+          Array.prototype.forEach.call(box.querySelectorAll('button[data-i]'), function (bt) {
+            bt.onclick = function () { box.innerHTML = ''; pick(hits[+bt.getAttribute('data-i')]); };
+          });
+        }).catch(function (e) { toolErr(box, e); });
+      };
+      on('#oqgo', 'click', search);
+      on('#oq', 'keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); search(); } });
+      on('#on', 'input', unpick);
       var stOf = function () { var id = v('os'); return (r.stands || []).filter(function (x) { return x.id === id; })[0]; };
       var mins = function (t) { var m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
       var showHrs = function () {
@@ -1629,7 +1657,7 @@
         var b = this, m = document.getElementById('omsg');
         if (!v('os')) { m.className = 'err'; m.textContent = 'Pick the stand they worked.'; return; }
         b.disabled = true; m.className = 'small'; m.textContent = 'Adding…';
-        call('adminOffAdd', adminReq({ w: { id: v('os'), name: v('on'), email: v('oe'), phone: v('op'), timeIn: v('oi'), timeOut: v('oo'), credit: v('oc'), reason: v('or') } }))
+        call('adminOffAdd', adminReq({ w: { id: v('os'), personId: pickId, name: v('on'), email: v('oe'), phone: v('op'), timeIn: v('oi'), timeOut: v('oo'), credit: v('oc'), reason: v('or') } }))
           .then(function (x) { toolOffHours(x.text, { id: v('os') }); }).catch(function (e) { b.disabled = false; toolErr(m, e); });
       });
     }).catch(adminFail);
@@ -1778,6 +1806,7 @@
   function toolPersonCard(a) {
     if (!a || !a.pid || !TOOLS || (TOOLS.level || 4) < 2) return '';
     return '<div class="card wide"><h2>More for this volunteer</h2>' +
+      ((TOOLS.tools || []).indexOf('offhours') >= 0 ? '<button class="btn" id="voff">Add off-signup hours for them</button>' : '') +
       '<button class="btn" id="vname">Fix their name</button><div id="vnbox" style="display:none">' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="small">First (legal)<input id="vf" value="' + esc(a.first) + '"></label><label class="small">Last<input id="vl" value="' + esc(a.last) + '"></label></div>' +
       '<label class="small">Goes by (optional)<input id="vg" value="' + esc(a.goesBy) + '"></label><button class="btn primary" id="vnsave">Save the name</button>' +
@@ -1809,6 +1838,7 @@
   function toolPersonWire(a) {
     if (!document.getElementById('vname')) return;
     var m = function () { return document.getElementById('vmsg'); }, pid = a.pid;
+    on('#voff', 'click', function () { toolOffHours(null, { person: { personId: pid, name: a.name, email: String(a.email || '').split(/\s*,\s*/)[0], phone: String(a.phone || '').split(';')[0], students: a.students } }); });
     on('#vname', 'click', function () { var x = document.getElementById('vnbox'); x.style.display = x.style.display === 'none' ? '' : 'none'; });
     on('#vnsave', 'click', function () {
       var b = this; b.disabled = true; m().className = 'small'; m().textContent = 'Saving…';
