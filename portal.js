@@ -751,6 +751,7 @@
       out += '<div class="shift">' + (nd ? '<div class="dtile"><div class="dw">' + ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][nd.getDay()] + '</div><div class="dd">' + nd.getDate() + '</div></div>' : '') +
         '<div><div class="ev">' + esc(next.event || next.date) + '</div><div class="ev-sub">' + esc(nd ? next.date : '') + (nd && next.stand ? ' · ' : '') + esc(next.stand || '') + '</div>' +
         (next.start ? '<div class="ev-sub">' + esc(next.start) + (next.end ? ' – ' + esc(next.end) : '') + '</div>' : '') + '</div></div>';
+      if (next.spot) out += '<div class="note" style="background:#e0f2fe;color:#0c4a6e;border-radius:8px;padding:8px 10px;margin-top:8px">Your spot: <b>' + esc(next.spot) + '</b></div>';   // Dec 10: spot within the stand (75)
       if (next.moved) out += '<div class="note" style="background:#fef3c7;color:#7c2d12;border-radius:8px;padding:8px 10px;margin-top:8px"><b>Stand moved:</b> was ' + esc(next.moved.from) + ', now <b>' + esc(next.moved.to) + '</b>. Same shift, just report to ' + esc(next.moved.to) + '.</div>';   // Dec 2: stand renamed (59)
       if (next.youLead) out += '<div class="lead"><span><b>' + (next.youCoLead ? 'You\'re the co-lead' + (next.lead ? ' with ' + esc(next.lead) : '') + '.' : 'You\'re the stand lead.') + '</b>' + fillHtml(next.fill) + '</span></div>';
       else if (next.lead) {
@@ -967,6 +968,7 @@
       var x = i.x, o = '<div class="card inner"><b>' + esc(x.date) + (x.event ? ' · ' + esc(x.event) : '') + '</b><div>' + esc(x.stand) + '</div>';
       if (i.up) {
         o += '<div>' + esc(x.start || '') + (x.end ? '–' + esc(x.end) : '') + '</div>';
+        if (x.spot) o += '<div>Your spot: <b>' + esc(x.spot) + '</b></div>';   // Dec 10 (75)
         if (x.youCoLead) o += '<div class="small">You\'re the <b>co-lead</b>: same access as the stand lead' + (x.lead ? ' (' + esc(x.lead) + ')' : '') + '.</div>';
         else if (x.youLead) o += '<div class="small">You\'re the stand lead.' + (x.coLead ? ' Co-lead: ' + esc(x.coLead) + '.' : '') + '</div>';
         else if (x.lead) o += '<div class="small">Stand lead: ' + esc(x.lead) + (x.leadPhone ? ' · <a href="' + telLink(x.leadPhone) + '">Call</a> · <a href="' + telLink(x.leadPhone, 'sms', hiText(x.lead, meName(d), ', on your ' + (x.stand || 'stand') + ' crew for ' + (x.date || 'the game'))) + '">Text</a>' : x.phoneLater ? ' <span class="muted">(call/text show closer to the shift)</span>' : '') + '</div>';
@@ -1087,7 +1089,7 @@
           (c.missing && c.missing.length && !(c.permitSpot && c.missing.every(function (m) { return /permit|alcohol/i.test(m); })) ? ' <span class="err small">missing: ' + esc(c.missing.join(', ')) + '</span>' : '') : '';
         o += '<div class="hrow"' + (r.lead && c.atc && !c.permitSpot && !c.lead ? ' style="border-left:4px solid #16a34a;padding-left:8px"' : '') + '><span><b>' + esc(c.name) + '</b>' + (c.me ? ' <span class="small muted">(you)</span>' : '') + (c.lead ? ' <span class="small muted">· lead</span>' : '') + (c.colead ? ' <span class="small" style="color:#b45309;font-weight:bold">· co-lead</span>' : '') + (r.lead && c.minor ? ' <span class="small muted">(minor)</span>' : '') + (r.lead ? atcBadge(c) : '') + tag +
           (r.lead && c.atc && !c.permitSpot && !c.lead ? '<div class="small" style="color:#16a34a;font-weight:bold">Has a permit · could work a Permit spot</div>' : '') +   // Dec 8 (Nick)
-          '<div class="small muted">' + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div></span>' +
+          '<div class="small muted">' + (c.spot ? '<b style="color:#0c4a6e">' + esc(c.spot) + '</b> · ' : '') + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div></span>' +
           (r.lead && !c.me && c.phone ? '<span class="acts" style="display:flex;gap:4px;align-self:center;flex-shrink:0"><a class="btn sm" style="height:auto" href="' + telLink(c.phone) + '">Call</a><a class="btn sm" href="' + telLink(c.phone, 'sms', hiText(c.first + (c.parent ? '\'s parent' : ''), r.me, ', your stand lead for ' + r.stand + ' on ' + r.date)) + '" style="height:auto">Text</a></span>' : '') + '</div>';
       });
       // Dec 2 (Nick): open spots on the stand, so the crew can see what's left; leads can send an invite to fill one.
@@ -2572,6 +2574,26 @@
   /** Dec 8 (Nick): green ATC badge for anyone with an alcohol permit on file (good on the game day).
    *  On a Non-permit spot it says so, so an admin can move them to a Permit spot. */
   function atcBadge(x) { return x.atc ? ' <span title="ATC alcohol permit on file" style="background:#16a34a;color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle">&#10003; ATC</span>' : ''; }
+  /** Dec 10 (Nick, 12/12 portables): spots within a stand. The sign-up stays the same; an admin names the stand's spots
+   *  (Grab & Go, Portable 3...) and picks one per person. Hours and payouts stay on the stand. No email goes out. */
+  function rosterSpots(st, edit, rc) {
+    if (st.canceled || (!edit && !(st.spots || []).length)) return '';
+    var sp = st.spots || [], cnt = {}, none = 0;
+    st.positions.forEach(function (q) { q.people.forEach(function (y) { if (y.spot) cnt[y.spot] = (cnt[y.spot] || 0) + 1; else none++; }); });
+    var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; return esc(t) + ' <b>' + (cnt[t] || 0) + '</b>' + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') + (sp.length && none ? ' · <span style="color:#b45309">no spot <b>' + none + '</b></span>' : '');
+    return '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7">' +
+      '<span class="small" style="color:#0369a1;font-weight:bold;letter-spacing:.06em">SPOTS</span> ' + (sp.length ? '<span class="small">' + sum + '</span>' : '<span class="small muted">None. Add spots to split this crew between places (main stand, portables).</span>') +
+      (edit ? '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><input class="spnames" data-code="' + esc(st.code) + '" value="' + esc(sp.join(', ')) + '" placeholder="Grab & Go, Portable 3, Portable 7" style="flex:1;min-width:200px;margin:0">' +
+        '<button class="btn sm spsave" data-code="' + esc(st.code) + '">Save spots</button></div><div class="small muted">Comma between spots. People see their spot on their next shift; the lead sees everyone\'s. No email goes out.</div>' : '') + '</div>';
+  }
+  function spotSel(st, x, edit) {
+    var sp = st.spots || [];
+    if (!sp.length && !x.spot) return '';
+    if (!edit || st.canceled) return x.spot ? '<div class="small" style="color:#0369a1;font-weight:bold">Spot: ' + esc(x.spot) + '</div>' : '';
+    var opts = sp.slice(); if (x.spot && opts.indexOf(x.spot) < 0) opts.push(x.spot);
+    return '<div class="small" style="margin-top:2px">Spot <select class="spsel" data-key="' + esc(x.key) + '" data-was="' + esc(x.spot || '') + '" style="width:auto;min-width:140px;margin:0;padding:2px 6px"><option value="">Pick a spot…</option>' +
+      opts.map(function (t) { return '<option' + (t === x.spot ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></div>';
+  }
   function rosterChair(st, p) {
     var edit = !st.canceled && adminLevel() >= 2, o = '', meta = esc(p.time) + (p.permit ? ' · permit' : '');
     var op = function (k, label, x) { return '<button class="btn sm rop" data-op="' + k + '" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (k === 'time' ? ' data-task="' + esc(p.task) + '"' : '') + '>' + label + '</button>'; };
@@ -2580,7 +2602,7 @@
         '<span style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px"><span class="small" style="color:#b45309;font-weight:bold;letter-spacing:.06em">STAND LEAD</span>' +
         '<span style="font-size:1.35em;font-weight:bold">' + esc(x.name) + (x.minor ? ' <span class="small muted">(minor)</span>' : '') + atcBadge(x) + '</span>' +
         '<span class="small">' + (x.phone ? '<a href="' + telLink(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + meta + (x.hand ? ' · handing off to ' + esc(x.hand) : '') + '</span>' +
-        (x.custom ? '<span class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</span>' : '') + rosterReq(x, edit) + '</span>' +
+        (x.custom ? '<span class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</span>' : '') + spotSel(st, x, edit) + rosterReq(x, edit) + '</span>' +
         '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' +
         (x.phone ? '<a class="btn sm" href="' + telLink(x.phone) + '">Call</a><a class="btn sm" href="' + telLink(x.phone, 'sms') + '">Text</a>' : '') +
         (edit ? op('move', 'Move', x) + op('hand', 'Hand off', x) + (p.start ? op('time', 'Time', x) : '') + op('remove', 'Remove', x) : '') + '</span></div>';
@@ -2608,6 +2630,7 @@
         var sn = rc.byStand[st.code] || [];
         o += '<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + esc(st.code) + (st.canceled ? ' <span class="err">canceled' + (st.why ? ': ' + esc(st.why) : '') + '</span>' : '') +
           (!st.canceled && sn.length ? '<a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '">Text this stand (' + sn.length + ')</a>' : '') + '</h2>';
+        o += rosterSpots(st, adminLevel() >= 2, rc);   // Dec 10 (75)
         // Dec 2 (Nick picked "Chair banner"): Chair first and in its own gold card; then Permit, then Non-permit.
         var rk = function (p) { return p.lead ? 0 : p.permit ? 1 : /non-?permit|no permit/i.test(p.task) ? 2 : 3; };
         st.positions.slice().sort(function (a, b) { return rk(a) - rk(b); }).forEach(function (p) {
@@ -2623,7 +2646,7 @@
               '<div class="small muted">' + (x.phone ? '<a href="' + telLink(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + esc(x.credit || 'credit on file') + (x.program ? ' · ' + esc(x.program) : '') +
               (x.hand ? ' · handing off to ' + esc(x.hand) : '') + (x.by ? ' · by ' + esc(x.by) : '') + '</div>' +
               (x.co ? '<div class="small" style="color:#b45309;font-weight:bold">CO-LEAD</div>' : '') +
-              (x.custom ? '<div class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</div>' : '') + rosterReq(x, !st.canceled && adminLevel() >= 2) + '</span>' +
+              (x.custom ? '<div class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</div>' : '') + spotSel(st, x, adminLevel() >= 2) + rosterReq(x, !st.canceled && adminLevel() >= 2) + '</span>' +
               (st.canceled || adminLevel() < 2 ? '' : '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm rop" data-op="move" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Move</button>' +
               '<button class="btn sm rop" data-op="hand" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Hand off</button>' +
               (p.start ? '<button class="btn sm rop" data-op="time" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '" data-task="' + esc(p.task) + '">Time</button>' : '') +
@@ -2648,6 +2671,8 @@
           .catch(function (e) { b.disabled = false; if (busy) b.textContent = t0; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); alertBox(e.message); });
       };
       var alertBox = function (m) { var a = document.getElementById('act'); a.innerHTML = '<p class="err">' + esc(m) + '</p>'; a.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+      on('.spsel', 'change', function () { var v = this.value, was = this.getAttribute('data-was'); if (v === was) return; rdo(this, { op: 'spot', key: this.getAttribute('data-key'), spot: v }); });   // Dec 10 (75)
+      on('.spsave', 'click', function () { var c = this.getAttribute('data-code'), inp = document.querySelector('.spnames[data-code="' + c + '"]'); rdo(this, { op: 'spots', src: ROSTER.src, date: ROSTER.date, code: c, spots: inp ? inp.value : '' }, 'Saving…'); });
       on('.cosel', 'change', function () { var v = this.value, was = this.getAttribute('data-was'); if (v === was) return; rdo(this, { op: 'colead', key: v || was || this.getAttribute('data-ref'), target: v }); });
       on('.rtq', 'click', function () {
         var b = this, yes = b.getAttribute('data-a') === '1';
@@ -2802,7 +2827,7 @@
   function prettyPhone(d) { return '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6); }
   /** Unique numbers per stand, for the whole game, and for the leads. Canceled stands are left out. One number shared by a household is texted once. */
   function reachOf(r) {
-    var out = { all: [], leads: [], byStand: {}, stands: [], noPhone: [] };
+    var out = { all: [], leads: [], byStand: {}, bySpot: {}, stands: [], noPhone: [] };
     r.stands.forEach(function (st) {
       if (st.canceled) return;
       var mine = [];
@@ -2810,6 +2835,7 @@
         var n = digitsOf(x.phone);
         if (!n) { out.noPhone.push(x.name + ' (' + st.code + ')'); return; }
         if (mine.indexOf(n) < 0) mine.push(n);
+        if (x.spot) { var sk = st.code + '|' + x.spot, sl = out.bySpot[sk] || (out.bySpot[sk] = []); if (sl.indexOf(n) < 0) sl.push(n); }   // Dec 10 (75)
         if (out.all.indexOf(n) < 0) out.all.push(n);
         if (p.lead && out.leads.indexOf(n) < 0) out.leads.push(n);
       }); });
@@ -2849,7 +2875,9 @@
     Array.prototype.forEach.call(root.querySelectorAll('.rtxt'), function (a) {
       a.addEventListener('click', function () {
         var st = a.getAttribute('data-stand'), b = a.getAttribute('data-batch'), nums, intro;
-        if (st) { nums = rc.byStand[st]; intro = reachIntro(r, st); }
+        var spt = a.getAttribute('data-spot');
+        if (st && spt) { nums = rc.bySpot[st + '|' + spt] || []; intro = reachIntro(r, st) + 'Your spot: ' + spt + '. '; }   // Dec 10 (75)
+        else if (st) { nums = rc.byStand[st]; intro = reachIntro(r, st); }
         else if (b != null) { nums = rc.batches[+b].nums; intro = reachIntro(r, ''); }
         else if (a.getAttribute('data-leads')) { nums = rc.leads; intro = reachIntro(r, '').replace(/\. $/, '. To the stand leads: '); }
         else { nums = rc.all; intro = reachIntro(r, ''); }
