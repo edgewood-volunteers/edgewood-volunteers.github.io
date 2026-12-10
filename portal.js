@@ -131,7 +131,12 @@
       H + '[style*="#e5e7eb"],' + H + '[style*="#e2e8f0"],' + H + '[style*="#e6ebf1"],' + H + '[style*="#eef2f6"],' + H + '[style*="#d6dde6"],' + H + '[style*="#c7d2fe"],' + H + '[style*="#e0b4a8"]{border-color:#2B3A55 !important}',
       H + '[style*="color:#b45309"],' + H + '[style*="color:#B45309"]{color:#FBBF24 !important}' + H + '[style*="color:#15803d"],' + H + '[style*="color:#1e7e34"]{color:#4ADE80 !important}',
       H + '[style*="color:#b91c1c"]{color:#F87171 !important;border-color:#F87171 !important}',
-      H + '[style*="background:#DCFCE7"]{background:#14361F !important;color:#BBF7D0 !important}'
+      H + '[style*="background:#DCFCE7"]{background:#14361F !important;color:#BBF7D0 !important}',
+      // Dec 10 (Nick's screenshot): admin Remove/Move/Hand off/Add panel, volunteer hand-off panel and the "email is shared" note kept
+      // their dark #1f2937 text after the panel background went dark. Same for the light-blue spot note and the blue spot/time-fix text.
+      H + '[style*="color:#1f2937"]{color:#E2E8F0 !important}',
+      H + '[style*="background:#e0f2fe"]{background:#0C2A3E !important;color:#BAE6FD !important}',
+      H + '[style*="color:#0c4a6e"],' + H + '[style*="color:#0369a1"]{color:#7DD3FC !important}' + H + '[style*="color:#1d4ed8"]{color:#93C5FD !important}'
     ].join('\n');
     var st = document.createElement('style'); st.id = 'hubdarkcss'; st.textContent = c; document.head.appendChild(st);
     var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
