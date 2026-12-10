@@ -1807,6 +1807,7 @@
     if (!a || !a.pid || !TOOLS || (TOOLS.level || 4) < 2) return '';
     return '<div class="card wide"><h2>More for this volunteer</h2>' +
       ((TOOLS.tools || []).indexOf('offhours') >= 0 ? '<button class="btn" id="voff">Add off-signup hours for them</button>' : '') +
+      ((TOOLS.tools || []).indexOf('qr') >= 0 ? '<button class="btn primary" id="vqr">Show sign-in QR for their phone</button>' : '') +
       '<button class="btn" id="vname">Fix their name</button><div id="vnbox" style="display:none">' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="small">First (legal)<input id="vf" value="' + esc(a.first) + '"></label><label class="small">Last<input id="vl" value="' + esc(a.last) + '"></label></div>' +
       '<label class="small">Goes by (optional)<input id="vg" value="' + esc(a.goesBy) + '"></label><button class="btn primary" id="vnsave">Save the name</button>' +
@@ -1819,6 +1820,46 @@
       '<div id="vgbox">' + (a.google || []).map(function (g) { return '<button class="btn vgun" data-g="' + esc(g) + '">Unlink Google sign-in (' + esc(g) + ')</button>'; }).join('') +
       ((a.google || []).length ? '<p class="small muted">Use it when they can\'t get in by typing their email ("This email signs in with Google"). Their code and Hub emails don\'t change.</p>' : '') + '</div>' +
       permCard(a.perm) + '<p id="vmsg" class="small"></p></div>';
+  }
+  // Dec 10 (Nick): "pull up a QR code they can scan that gets them registered on their phone", instead of texting them a link.
+  // Full-screen QR of their personal link (Hub section 74), no expiry. Scanning it opens their page and remembers them on that phone.
+  function qrLib(cb) {
+    if (window.qrcode) return cb();
+    var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+    s.onload = function () { cb(); }; s.onerror = function () { cb(new Error('The QR drawing library could not load. Check the connection and try again.')); }; document.body.appendChild(s);
+  }
+  function qrShow(pid, btn) {
+    var m = document.getElementById('vmsg'); if (btn) btn.disabled = true; if (m) { m.className = 'small'; m.textContent = 'Making their QR code…'; }
+    call('adminQrLink', adminReq({ pid: pid })).then(function (x) {
+      qrLib(function (err) {
+        if (btn) btn.disabled = false;
+        if (err) { if (m) { m.className = 'err'; m.textContent = err.message; } return; }
+        if (m) m.textContent = '';
+        qrOverlay(x);
+      });
+    }).catch(function (e) { if (btn) btn.disabled = false; toolErr(m, e); });
+  }
+  function qrOverlay(x) {
+    var old = document.getElementById('qrov'); if (old) old.remove();
+    var ov = document.createElement('div'); ov.id = 'qrov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Sign-in QR code');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(7,10,18,.92);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px';
+    ov.innerHTML = '<div style="background:#fff;color:#111827;border-radius:24px;padding:22px;max-width:400px;width:100%;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5);font-family:Inter,sans-serif">' +
+      '<div style="font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#b45309">Edgewood Volunteer Hub</div>' +
+      '<div style="font-size:22px;font-weight:800;margin:6px 0 2px">' + esc(x.name || x.first || 'Volunteer') + '</div>' +
+      '<div style="font-size:15px;color:#374151;margin-bottom:12px">Scan with ' + (x.minor ? 'your (or your parent\'s)' : 'your') + ' phone camera to open your volunteer page. Your phone will remember you.</div>' +
+      '<div id="qrbox" style="position:relative;width:100%;max-width:320px;aspect-ratio:1;margin:0 auto"></div>' +
+      '<div style="font-size:12px;color:#6b7280;margin:10px 0 14px">This is their personal link. Only show it to them in person.</div>' +
+      '<button id="qrx" style="width:100%;min-height:46px;border:0;border-radius:12px;background:#f2c230;color:#1a1300;font:700 15px Inter,sans-serif;cursor:pointer">Done</button></div>';
+    document.body.appendChild(ov);
+    var box = document.getElementById('qrbox');
+    try { var qr = window.qrcode(0, 'M'); qr.addData(x.url); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); var sv = box.querySelector('svg'); if (sv) { sv.style.width = '100%'; sv.style.height = '100%'; sv.style.display = 'block'; } }
+    catch (e) { box.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+    var lock = null; try { navigator.wakeLock && navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () {}); } catch (e) {}
+    var close = function () { try { lock && lock.release(); } catch (e) {} ov.remove(); document.removeEventListener('keydown', esc1); };
+    var esc1 = function (e) { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc1);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    document.getElementById('qrx').onclick = close;
   }
   // Nov 21: super admin (Lists › Super admins, sheet only) manages admin access. a.perm comes only to super admins.
   function permOpts(cur) { return ['None'].concat(PERM_LEVELS).map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + x + '</option>'; }).join(''); }
@@ -1839,6 +1880,7 @@
     if (!document.getElementById('vname')) return;
     var m = function () { return document.getElementById('vmsg'); }, pid = a.pid;
     on('#voff', 'click', function () { toolOffHours(null, { person: { personId: pid, name: a.name, email: String(a.email || '').split(/\s*,\s*/)[0], phone: String(a.phone || '').split(';')[0], students: a.students } }); });
+    on('#vqr', 'click', function () { qrShow(pid, this); });
     on('#vname', 'click', function () { var x = document.getElementById('vnbox'); x.style.display = x.style.display === 'none' ? '' : 'none'; });
     on('#vnsave', 'click', function () {
       var b = this; b.disabled = true; m().className = 'small'; m().textContent = 'Saving…';
