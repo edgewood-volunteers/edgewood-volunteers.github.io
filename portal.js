@@ -257,7 +257,7 @@
     if (API && u.indexOf(API) === 0) return base + u.slice(API.length).replace(/^\/?/, '');
     return u;
   }
-  var READ_RE = /^(portal|myCrew|adminGlance|visit|clientError|directory|dirGoogle|leaveInfo|admin(HubGames|SuGames|Stands|Search|View|HubRoster|SuRoster|Tools|Health|Google|NoShows|Family|StandForm|CancelOptions|DocFile|DocQueue|LogStands|SheetList|WalkInStands))$/;
+  var READ_RE = /^(portal|myCrew|adminGlance|visit|clientError|directory|dirGoogle|leaveInfo|admin(HubGames|SuGames|Stands|Search|View|HubRoster|SuRoster|Tools|Health|Google|NoShows|Family|StandForm|CancelOptions|DocFile|DocQueue|LogStands|SheetList|WalkInStands|OffStands))$/;
   /** Nov 14: when the Hub is busy (too many people at once, a timeout, a dropped connection) wait and try again quietly
    *  instead of showing an error. Reads retry on any of those. Changes retry only when Google turned the request away
    *  before the Hub ran it (too many at once), so nothing is ever saved twice. Up to 5 tries: waits 2, 4, 6, 8 seconds (about 20 s), with a note on screen while it waits. */
@@ -1256,7 +1256,7 @@
     var p0 = qs.get('p'), r0 = qs.get('hub'), s0 = qs.get('su'), d0 = qs.get('d') || '';
       state.admin = true;
       if (p0) return adminView(p0);
-      var t0 = qs.get('tool'), T0 = { home: adminToolsHome, review: toolReview, family: toolFamily, cancel: toolCancel, sheets: toolSheets, logs: toolLogs, noshows: toolNoShows, walkin: toolWalkIn, health: toolHealth, perms: toolPerms, glance: toolGlance, stats: function () { toolStats(0); }, top: function () { toolTop(0, qs.get('by') === 'events' ? 'events' : 'hours'); } };
+      var t0 = qs.get('tool'), T0 = { home: adminToolsHome, review: toolReview, family: toolFamily, cancel: toolCancel, sheets: toolSheets, logs: toolLogs, noshows: toolNoShows, walkin: toolWalkIn, offhours: function () { toolOffHours(); }, health: toolHealth, perms: toolPerms, glance: toolGlance, stats: function () { toolStats(0); }, top: function () { toolTop(0, qs.get('by') === 'events' ? 'events' : 'hours'); } };
       if (t0 && T0[t0]) return T0[t0]();
       if (qs.get('ms')) { state.canManage = adminLevel() >= 3; return adminManage(qs.get('ev') || '', d0); }
       if (r0 && d0) return adminRoster(r0, d0);
@@ -1427,6 +1427,7 @@
       add(3, 'tl_family', 'Family manager requests', r.family, 'Approve or decline');
       add(2, 'tl_sheets', 'Send stand sheets', 0, 'Email stand leads their stand link and sign-in sheet');
       add(2, 'tl_walkin', 'Add a worker by hand', 0, 'Someone working a stand who isn\'t signed up');
+      if ((r.tools || []).indexOf('offhours') >= 0) add(2, 'tl_offhours', 'Add off-signup hours', 0, 'Someone already worked a past stand but was never on the sign-up');
       add(3, 'tl_cancel', 'Cancel a stand or game', 0, 'Weather, IU or Levy changes; emails who is signed up');
       add(4, 'tl_health', 'Hub health', r.health, r.health ? 'Things to look at' : 'Safety breakers, email, daily checks');
       if (r.superAdmin) b.push('<button class="hit" id="tl_perms"><b>Admins and permissions</b><div class="small muted">Who is an admin and at what level (super admins only)</div></button>');
@@ -1438,6 +1439,7 @@
       on('#tl_noshows', 'click', toolNoShows);
       on('#tl_sheets', 'click', toolSheets);
       on('#tl_walkin', 'click', toolWalkIn);
+      on('#tl_offhours', 'click', function () { toolOffHours(); });
       on('#tl_cancel', 'click', toolCancel);
       on('#tl_health', 'click', toolHealth);
       on('#tl_perms', 'click', toolPerms);
@@ -1593,6 +1595,42 @@
         b.disabled = true; m.className = 'small'; m.textContent = 'Adding…';
         call('adminWalkIn', adminReq({ w: { id: v('ws'), name: v('wn'), email: v('we'), phone: v('wp'), role: v('wr'), credit: v('wc') } }))
           .then(function (x) { toolWalkIn(x.text); }).catch(function (e) { b.disabled = false; toolErr(m, e); });
+      });
+    }).catch(adminFail);
+  }
+  // --- add off-signup hours (Dec 10): a past stand, someone who worked it but was never on the sign-up
+  function toolOffHours(flash, keep) {
+    adminUrl({ tool: 'offhours' }); spinner('Loading stands…');
+    call('adminOffStands', adminReq({})).then(function (r) {
+      var o = toolHead('Add off-signup hours', 'For someone who already worked a stand but was never on the sign-up. Their hours go to Approve stand logs like any other line, then to the hours database. Stands from the last ' + (r.days || 120) + ' days.');
+      var groups = [], byDate = {};
+      (r.stands || []).forEach(function (x) { var k = x.date + ' · ' + x.sport; if (!byDate[k]) { byDate[k] = []; groups.push(k); } byDate[k].push(x); });
+      var sel = groups.map(function (g) { return '<optgroup label="' + esc(g) + '">' + byDate[g].map(function (x) { return '<option value="' + esc(x.id) + '"' + (keep && keep.id === x.id ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</optgroup>'; }).join('');
+      o += '<div class="card"><label class="small">Stand they worked<select id="os">' + (sel ? '<option value="">Pick the game and stand</option>' + sel : '<option value="">No stands in that time</option>') + '</select></label>' +
+        '<label class="small">Full name<input id="on" maxlength="80" autocomplete="off"></label>' +
+        '<label class="small">Email (optional; matches their volunteer record)<input id="oe" type="email"></label>' +
+        '<label class="small">Phone (optional)<input id="op" type="tel"></label>' +
+        '<div class="row" style="gap:10px"><label class="small" style="flex:1">Time in<input id="oi" type="time"></label><label class="small" style="flex:1">Time out<input id="oo" type="time"></label></div>' +
+        '<label class="small">Hours count for (student\'s full name, or General fund)<input id="oc" maxlength="80"></label>' +
+        '<label class="small">Why they weren\'t on the sign-up<input id="or" maxlength="200" placeholder="e.g. Filled in for a no-show; lead added them on paper"></label>' +
+        '<p id="ohrs" class="small muted"></p>' +
+        '<button class="btn primary" id="ogo">Add hours</button><p id="omsg" class="small"></p></div>';
+      h(o + footer()); toolWire(); if (typeof flash === 'string') toolMsg(flash);
+      var v = function (i) { return document.getElementById(i).value; };
+      var stOf = function () { var id = v('os'); return (r.stands || []).filter(function (x) { return x.id === id; })[0]; };
+      var mins = function (t) { var m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+      var showHrs = function () {
+        var a = mins(v('oi')), b = mins(v('oo')), el = document.getElementById('ohrs'), st = stOf();
+        el.textContent = (st && st.start ? 'Scheduled ' + st.start + (st.end ? '–' + st.end : '') + '. ' : '') + (a !== null && b !== null ? 'That is ' + (Math.round(((b - a + 1440) % 1440) / 60 * 100) / 100) + ' hours.' : '');
+      };
+      ['os', 'oi', 'oo'].forEach(function (i) { on('#' + i, 'change', showHrs); on('#' + i, 'input', showHrs); });
+      showHrs();
+      on('#ogo', 'click', function () {
+        var b = this, m = document.getElementById('omsg');
+        if (!v('os')) { m.className = 'err'; m.textContent = 'Pick the stand they worked.'; return; }
+        b.disabled = true; m.className = 'small'; m.textContent = 'Adding…';
+        call('adminOffAdd', adminReq({ w: { id: v('os'), name: v('on'), email: v('oe'), phone: v('op'), timeIn: v('oi'), timeOut: v('oo'), credit: v('oc'), reason: v('or') } }))
+          .then(function (x) { toolOffHours(x.text, { id: v('os') }); }).catch(function (e) { b.disabled = false; toolErr(m, e); });
       });
     }).catch(adminFail);
   }
