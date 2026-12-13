@@ -737,7 +737,7 @@
       'Upload the permit from that email (the full page or the wallet card). The application or payment receipt isn\'t the permit.</div></div>' : '';
     // Levy packet missing, needing a fix or expiring soon: offer to sign it online (needs a code on this device, not an email sign-in)
     var levyDue = miss.some(function (m) { return /levy packet/i.test(m); }) || docs.some(function (x) { return /levy packet/i.test(x.label) && !x.pending && (x.fix || (x.days != null && x.days < 30)); });
-    var levyBtn = !asAdmin && !d.limited && levyDue && (activeEntry() || {}).code ? '<a class="btn primary" href="?view=levy">Sign the Levy packet online</a>' : '';
+    var levyBtn = !asAdmin && !d.limited && levyDue && d.levyMode !== 'upload' && (activeEntry() || {}).code ? '<a class="btn primary" href="?view=levy">Sign the Levy packet online</a>' : '';
     // Minor release missing, needing a fix or expiring soon: sign it online with a parent (same device or a link for them)
     var relDue = miss.some(function (m) { return /minor release/i.test(m); }) || docs.some(function (x) { return /minor release/i.test(x.label) && !x.pending && (x.fix || (x.days != null && x.days < 30)); });
     var relBtn = !asAdmin && !d.limited && relDue && d.relMode !== 'upload' && (activeEntry() || {}).code ? '<a class="btn' + (!levyBtn ? ' primary' : '') + '" href="?view=release">Sign the minor release online</a>' : '';
