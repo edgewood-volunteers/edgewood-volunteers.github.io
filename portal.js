@@ -186,32 +186,43 @@
     try { if (localStorage.getItem(PFX + 'a2hsNo') || localStorage.getItem(PFX + 'a2hsDone')) return false; } catch (e) {}
     return true;
   }
+  /** Dec 14 (Nick: "some people are missing it at the bottom"): the card moved up the page (see dashboard), and it differs by phone.
+   *  Android: a slim one-line banner; the button opens the phone's own Install box, and the phone tells us when it's installed.
+   *  iPhone: no page can open an install box or learn that the icon was added, so the card shows the 3 steps right away,
+   *  with "I already added it" so it stops coming back in Safari. */
   function a2hsCard() {
     if (!a2hsShow()) return '';
-    return '<div class="card" id="a2hs" style="border:1px solid #fcd34d">' +
+    if (!A2.ios) return '<div class="card wide" id="a2hs" style="border:1px solid #fcd34d;padding:10px 12px">' +
+      '<div style="display:flex;gap:10px;align-items:center"><img src="/apple-touch-icon.png" alt="" style="width:32px;height:32px;border-radius:8px;flex:none">' +
+      '<div style="flex:1;min-width:0;line-height:1.3"><b>Put the Hub on your home screen</b><div class="small"><a href="#" id="a2hsNo">Not now</a></div></div>' +
+      '<button class="btn primary" id="a2hsGo" style="flex:none;width:auto;margin:0;padding:0 16px">Add</button></div></div>';
+    return '<div class="card wide" id="a2hs" style="border:1px solid #fcd34d">' +
       '<div style="display:flex;gap:12px;align-items:center"><img src="/apple-touch-icon.png" alt="" style="width:44px;height:44px;border-radius:10px;flex:none">' +
       '<div><b>Put the Hub on your home screen</b><div class="small muted">One tap to this page, like an app. Nothing to download from an app store.</div></div></div>' +
-      '<button class="btn primary" id="a2hsGo" style="width:100%;margin-top:12px">' + (A2.ios ? 'Show me how' : 'Add to home screen') + '</button>' +
-      '<div class="center small" style="margin-top:8px"><a href="#" id="a2hsNo">Not now</a></div></div>';
+      a2hsSteps() +
+      '<div class="center small" style="margin-top:8px"><a href="#" id="a2hsDid">I already added it</a> &nbsp;·&nbsp; <a href="#" id="a2hsNo">Not now</a></div></div>';
   }
+  function a2hsGone(k) { try { localStorage.setItem(PFX + k, '1'); } catch (x) {} var c = document.getElementById('a2hs'); if (c) c.parentNode.removeChild(c); }
   function a2hsWire() {
-    on('#a2hsNo', 'click', function (e) { e.preventDefault(); try { localStorage.setItem(PFX + 'a2hsNo', '1'); } catch (x) {} var c = document.getElementById('a2hs'); if (c) c.parentNode.removeChild(c); });
+    on('#a2hsNo', 'click', function (e) { e.preventDefault(); a2hsGone('a2hsNo'); });
+    on('#a2hsDid', 'click', function (e) { e.preventDefault(); A2.done = true; a2hsGone('a2hsDone'); });
     on('#a2hsGo', 'click', function () {
       if (A2.prompt && !A2.ios) {
         var p = A2.prompt; A2.prompt = null;
         p.prompt();
-        p.userChoice.then(function (r) { if (r && r.outcome === 'accepted') { A2.done = true; try { localStorage.setItem(PFX + 'a2hsDone', '1'); } catch (x) {} var c = document.getElementById('a2hs'); if (c) c.parentNode.removeChild(c); } }, function () {});
+        p.userChoice.then(function (r) { if (r && r.outcome === 'accepted') { A2.done = true; a2hsGone('a2hsDone'); } }, function () {});
         return;
       }
       a2hsHowTo();
     });
   }
-  function a2hsHowTo() {
+  /** The 3 install steps for this phone (on the iPhone card, and in the Android how-to sheet when Chrome gives no Install box). */
+  function a2hsSteps() {
     var dots = function (v) { return '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">' + (v ? '<circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/>' : '<circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/>') + '</svg>'; };
     var share = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0B2545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11v9h12v-9"/></svg>';
     var ic = function (x) { return '<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:#EEF2F7;border:1px solid #d6dde6;fill:#0B2545;vertical-align:middle;margin:0 2px">' + x + '</span>'; };
     var li = function (n, t) { return '<div style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><span style="flex:none;width:26px;height:26px;border-radius:50%;background:#0B2545;color:#F5B700;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px">' + n + '</span><div style="line-height:1.5">' + t + '</div></div>'; };
-    var body = A2.ios ?
+    return A2.ios ?
       li(1, 'Tap ' + ic(dots(false)) + ' next to the address bar, then <b>Share</b> ' + ic(share) + '.<br><span style="color:#64748B;font-size:13px">Older iPhone: tap Share ' + ic(share) + ' on the bottom bar.</span>') +
       li(2, 'Scroll down and tap <b>Add to Home Screen</b>.') +
       li(3, 'Leave <b>Open as Web App</b> on and tap <b>Add</b>.') +
@@ -219,6 +230,9 @@
       li(1, 'Tap ' + ic(dots(true)) + ' at the top right of Chrome.<br><span style="color:#64748B;font-size:13px">Samsung Internet: tap ☰ at the bottom, then <b>Add page to</b>.</span>') +
       li(2, 'Tap <b>Add to Home screen</b> (or <b>Install app</b>).') +
       li(3, 'Tap <b>Install</b>, or <b>Add</b>.');
+  }
+  function a2hsHowTo() {
+    var body = a2hsSteps();
     var ov = document.createElement('div'); ov.id = 'a2hsOv';
     ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(11,37,69,.55);display:flex;align-items:flex-end;justify-content:center;font-family:Inter,system-ui,sans-serif';
     ov.innerHTML = '<div role="dialog" aria-label="Add to home screen" style="background:#fff;color:#0F172A;width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgba(0,0,0,.2)">' +
@@ -711,6 +725,7 @@
     });
 
     // Paperwork (status first: cleared / being checked / needs attention)
+    var a2Card = asAdmin ? '' : a2hsCard(), a2At = out.length;   // Dec 14 (Nick): home-screen card goes first when nothing is urgent, else under the urgent cards
     var docs = me.docs || [], miss = (me.missing || []).concat(me.permitMissing || []);
     // A document already shown as "needs a fix" also comes back as "<label> needs to be redone": count and show it once
     var fixed = docs.filter(function (x) { return x.fix; }).map(function (x) { return String(x.label || '').toLowerCase(); });
@@ -747,6 +762,8 @@
       out += '<div class="card warn"><b>' + esc(s.date) + (s.event ? ' · ' + esc(s.event) : '') + '</b><div class="small">Spots under your name still need a name for who\'s working them.</div>' +
         (s.link ? '<a class="btn primary" href="' + esc(toSite(s.link)) + '">Name my spots</a>' : s.act ? '<a class="btn primary" href="' + esc(toSite(s.act)) + '">Name spots for them (as admin)</a>' : (asAdmin ? '' : '<div class="small muted">Use the link in your Hub email, or enter your code to open it here.</div>')) + '</div>';
     });
+
+    if (a2Card) { if (d.standToday && d.standToday.length || bad || (d.spots || []).length) out += a2Card; else out = out.slice(0, a2At) + a2Card + out.slice(a2At); }
 
     // Next shift
     out += '<div class="card"><div class="kicker">' + (next ? 'Your next shift' : 'Shifts') + '</div>';
@@ -824,7 +841,7 @@
       (pH ? ' <span class="muted">(' + pl(pq.length) + ')</span>' : '') + chk(myRv) + '</span></div>';
     out += '</div>';
 
-    if (!asAdmin) out += a2hsCard() + gLinkCard(d);
+    if (!asAdmin) out += gLinkCard(d);
     INVITE_URL = (!asAdmin && d.invite && d.invite.link) ? d.invite.link : '';
     if (INVITE_URL) out += inviteCard(d.invite);
     // Quick links
