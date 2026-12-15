@@ -831,14 +831,20 @@
     var pq = (sh.pending || []).concat(sh.awaiting || []), pH = pq.reduce(function (a, x) { return a + (Number(x.hours) || 0); }, 0);
     var fp = sh.famPending || { hours: 0, shifts: 0 }, aw = (sh.awaiting || []), awH = aw.reduce(function (a, x) { return a + (Number(x.hours) || 0); }, 0);
     var fH = Math.round(((Number(fp.hours) || 0) + awH) * 100) / 100, fN = (Number(fp.shifts) || 0) + aw.length, more = Number(sh.hours) ? ' more' : '';
-    var pl = function (n) { return n + ' shift' + (n === 1 ? '' : 's'); }, hr = function (h) { h = Math.round(h * 100) / 100; return esc(h) + more + ' hour' + (h === 1 ? '' : 's'); };
+    var pl = function (n) { return n + ' shift' + (n === 1 ? '' : 's'); }, plm = function (n) { return n + more + ' shift' + (n === 1 ? '' : 's'); }, hr = function (h) { h = Math.round(h * 100) / 100; return esc(h) + more + ' hour' + (h === 1 ? '' : 's'); };
     // Nov 15: flagged lines come without hours (review: true) and aren't in the hour totals; say how many are still being checked.
-    var chk = function (n) { return n ? '<br><span class="small">' + pl(n) + ' being checked. Hours show once approved.</span>' : ''; }, myRv = pq.filter(function (x) { return x.review; }).length;
+    // Dec 14 (Nick): "1 shift more pending review / 1 shift being checked" read twice. When none of the count has hours yet, say it once
+    // ("1 more shift pending review. Its hours show once approved."); otherwise say how many of them are still being checked.
+    var chk = function (n, all, hasH) {
+      if (!n) return '';
+      if (!hasH && n >= all) return '. <span class="small">' + (n === 1 ? 'Its' : 'Their') + ' hours show once approved.</span>';
+      return '<br><span class="small">' + (n === 1 ? '1 of them is being checked; its hours show' : n + ' of them are being checked; their hours show') + ' once approved.</span>';
+    }, myRv = pq.filter(function (x) { return x.review; }).length;
     if (fN > pq.length) {
-      out += '<div class="pend"><span class="dot"></span><span><b>' + (fH ? hr(fH) : pl(fN) + more) + '</b> pending review' + (fH ? ' <span class="muted">(' + pl(fN) + ')</span>' : '') +
-        (pq.length ? '<br><span class="small">Yours: ' + (pH ? esc(Math.round(pH * 100) / 100) + ' (' + pl(pq.length) + ')' : pl(pq.length)) + '</span>' : '') + chk(Number(fp.review) || 0) + '</span></div>';
-    } else if (pq.length) out += '<div class="pend"><span class="dot"></span><span><b>' + (pH ? hr(pH) : pl(pq.length) + more) + '</b> pending review' +
-      (pH ? ' <span class="muted">(' + pl(pq.length) + ')</span>' : '') + chk(myRv) + '</span></div>';
+      out += '<div class="pend"><span class="dot"></span><span><b>' + (fH ? hr(fH) : plm(fN)) + '</b> pending review' + (fH ? ' <span class="muted">(' + pl(fN) + ')</span>' : '') +
+        (pq.length ? '<br><span class="small">Yours: ' + (pH ? esc(Math.round(pH * 100) / 100) + ' (' + pl(pq.length) + ')' : pl(pq.length)) + '</span>' : '') + chk(Number(fp.review) || 0, fN, !!fH || pq.length > 0) + '</span></div>';
+    } else if (pq.length) out += '<div class="pend"><span class="dot"></span><span><b>' + (pH ? hr(pH) : plm(pq.length)) + '</b> pending review' +
+      (pH ? ' <span class="muted">(' + pl(pq.length) + ')</span>' : '') + chk(myRv, pq.length, !!pH) + '</span></div>';
     out += '</div>';
 
     if (!asAdmin) out += gLinkCard(d);
