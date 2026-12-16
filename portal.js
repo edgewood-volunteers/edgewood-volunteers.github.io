@@ -2736,6 +2736,7 @@
   /** The action panel at the top of the roster. */
   function adminAct(op, key, name, task) {
     var box = document.getElementById('act'), pick = { pid: '', label: '' }, picks = [], targets = [];
+    var OVERFILL_RE = /anyway and overfill it\?$/;   // Dec 16: the Hub's "position is full" question for admins
     if (op === 'time') return adminTime(key, name, task);
     var posN = null; if (op === 'add') ROSTER.stands.forEach(function (st) { st.positions.forEach(function (p) { if (p.task === task) posN = p; }); });
     var multi = op === 'add' && !!posN && posN.start !== undefined;   // a Hub that sends position times also takes several adds (Nov 29); older Hubs: one at a time
@@ -2784,7 +2785,7 @@
         var s = '<optgroup label="' + esc(r.name + ' · ' + r.day) + '">';
         r.stands.forEach(function (st) { if (st.canceled) return; st.positions.forEach(function (p) {
           var open = p.q - p.people.length;
-          s += '<option value="' + esc(r.src + '\u0001' + r.date + '\u0001' + p.task) + '"' + (open > 0 ? '' : ' disabled') + '>' + esc(p.task + ' · ' + (open > 0 ? open + ' open' : 'full')) + '</option>';
+          s += '<option value="' + esc(r.src + '\u0001' + r.date + '\u0001' + p.task) + '">' + esc(p.task + ' · ' + (open > 0 ? open + ' open' : 'full (you can overfill)')) + '</option>';   // Dec 16: admins may overfill
         }); });
         return s + '</optgroup>';
       };
@@ -2823,6 +2824,10 @@
             b.disabled = false; b.textContent = 'Add';
             $('amsg').innerHTML = (done.length ? '<span style="color:#1e7e34">' + esc(done.join(' ')) + '</span><br>' : '') + fails.map(function (f) { return esc(f.p.label + ': ' + f.e); }).join('<br>');
             if (fails.some(function (f) { return /Type a reason/.test(f.e); }) && $('arsn')) { $('arsn').style.display = ''; $('arsn').focus(); }
+            var fulls = fails.filter(function (f) { return OVERFILL_RE.test(f.e); });   // Dec 16: full position -> ask to overfill
+            if (fulls.length) askOverfill(fulls.length === 1 ? 'Yes, add ' + fulls[0].p.label + ' anyway' : 'Yes, overfill with these ' + fulls.length, function () {
+              body.overfill = true; done = []; fails = []; i = 0; b.disabled = true; b.textContent = 'Saving…'; $('amsg').textContent = ''; next();
+            });
             return;
           }
           var q = picks[i++], bq = Object.assign({}, body, { pid: q.pid });
@@ -2832,13 +2837,24 @@
         };
         return next();
       }
-      call('adminHubDo', adminReq(body)).then(function (r) { adminRoster(ROSTER.src, ROSTER.date, r.text); })
-        .catch(function (e) {
-          b.disabled = false; b.textContent = { remove: 'Remove', move: 'Move', hand: 'Hand off', add: 'Add' }[op];
-          if (/expired|sign in with google/i.test(e.message)) return adminFail(e);
-          $('amsg').textContent = e.message;
-          if (/Type a reason/.test(e.message) && $('arsn')) { $('arsn').style.display = ''; $('arsn').focus(); }
-        });
+      var send = function () {
+        call('adminHubDo', adminReq(body)).then(function (r) { adminRoster(ROSTER.src, ROSTER.date, r.text); })
+          .catch(function (e) {
+            b.disabled = false; b.textContent = { remove: 'Remove', move: 'Move', hand: 'Hand off', add: 'Add' }[op];
+            if (/expired|sign in with google/i.test(e.message)) return adminFail(e);
+            $('amsg').textContent = e.message;
+            if (/Type a reason/.test(e.message) && $('arsn')) { $('arsn').style.display = ''; $('arsn').focus(); }
+            if (OVERFILL_RE.test(e.message)) askOverfill('Yes, overfill', function () { body.overfill = true; b.disabled = true; b.textContent = 'Saving…'; $('amsg').textContent = ''; send(); });   // Dec 16
+          });
+      };
+      send();
+    };
+    /** Dec 16: a full position. Shows the Hub's question with a confirm button under it; Cancel closes the panel as usual. */
+    var askOverfill = function (label, go) {
+      var m = $('amsg'); m.insertAdjacentHTML('beforeend', '<div style="margin-top:6px;padding:8px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;border-radius:8px">' +
+        '<b>This spot is full.</b> Overfilling adds them on top of the spot count (it\'s logged).' +
+        '<div style="margin-top:6px"><button class="btn sm" id="aover" style="background:#b45309;color:#fff;border-color:#b45309">' + esc(label) + '</button></div></div>');
+      $('aover').onclick = function () { this.disabled = true; go(); };
     };
   }
   // ---------- admin: reach out to a game or a stand (Nov 12). Same group text as the stand lead's "Text everyone working",
