@@ -3,53 +3,68 @@ WEBVTT
 00:00:00.550 --> 00:00:08.220
 Part five: Hub game rosters. How to read a roster, and how to put people on spots yourself, several at once.
 
-00:00:09.070 --> 00:00:17.284
-On the admin home, Hub games lists every game with how many spots are filled, and whether sign-up is open. Tap Roster on a game.
+00:00:09.070 --> 00:00:15.407
+On the admin home, Hub games lists every game with how many spots are filled, and whether sign-up is open.
 
-00:00:17.484 --> 00:00:22.510
+00:00:15.607 --> 00:00:19.981
 All games at a glance shows every game on one screen. That's part twenty-two.
 
-00:00:23.360 --> 00:00:27.606
+00:00:20.181 --> 00:00:22.350
+Tap Roster on a game.
+
+00:00:23.200 --> 00:00:27.446
 The roster shows the game, whether sign-up is open, and when it closes.
 
-00:00:27.806 --> 00:00:31.220
+00:00:27.646 --> 00:00:40.532
+Announcement for everyone at this game: type a note and tap Save announcement. It shows at the top of everyone's next shift, on the sign-up board, in sign-up emails and in calendars. Leave it blank for none.
+
+00:00:40.732 --> 00:00:44.800
 Reach out has the group text buttons. That's part eight.
 
-00:00:31.420 --> 00:00:39.719
-Each stand starts with its stand lead, in a gold card. If there isn't one yet, it says No stand lead yet, with plus Add stand lead.
+00:00:45.650 --> 00:00:58.472
+Spots split a stand's crew between places, like the main stand and a portable. Type the spot names, tap Save spots, then pick each person's spot. They see it on their next shift. No email goes out.
 
-00:00:39.919 --> 00:00:44.485
-Under it, the co-lead. Pick one from the dropdown. That's part twenty-four.
+00:00:58.672 --> 00:01:04.091
+The stand announcement is a note just for this stand's crew. The stand lead can post one too.
 
-00:00:44.685 --> 00:00:51.065
-Then the Permit spots, for adults with an alcohol permit, and the Non-permit spots, with who is on each one.
+00:01:04.291 --> 00:01:09.327
+Then the stand lead, in a gold card, and the co-lead under it. That's part twenty-four.
 
-00:00:51.265 --> 00:00:59.700
+00:01:09.527 --> 00:01:20.983
+Then the Permit and Non-permit spots. A green A T C badge means their alcohol permit is on file. Someone with a permit on a Non-permit spot is flagged, so you can move them.
+
+00:01:21.183 --> 00:01:29.620
 Every person has Move, Hand off, Time, and Remove. Move, hand off and remove are part six. Time is part twenty-one.
 
-00:01:00.550 --> 00:01:03.380
+00:01:30.470 --> 00:01:33.300
 A full position shows its waitlist.
 
-00:01:04.230 --> 00:01:08.156
+00:01:34.150 --> 00:01:38.076
 People an admin added are marked, by Admin, and the admin's name.
 
-00:01:08.356 --> 00:01:16.710
+00:01:38.276 --> 00:01:46.630
 Plus Add people puts people on a position. Here, NW's Non-permit needs two more people. Tap plus Add people.
 
-00:01:17.560 --> 00:01:21.038
+00:01:47.480 --> 00:01:50.958
 The panel shows the position, and how many spots are open.
 
-00:01:21.238 --> 00:01:28.065
+00:01:51.158 --> 00:01:57.985
 Search by name, email, or phone, and tap each person. They line up here. Tap the x to take someone off.
 
-00:01:28.265 --> 00:01:31.295
-Pick more people than open spots, and it warns you.
+00:01:58.185 --> 00:02:01.066
+Pick more people than open spots, and it says so.
 
-00:01:31.495 --> 00:01:39.261
-Their hours go to their student on file, or pick General fund. Override open time and Override lead rule are logged.
+00:02:01.266 --> 00:02:07.240
+Their hours go to their student on file, or pick General fund. Override lead rule is logged.
 
-00:01:39.461 --> 00:01:57.030
+00:02:07.440 --> 00:02:25.010
 Tap Add. Each person is added one at a time, with all the usual checks. If someone can't be added, like missing paperwork, they stay picked with the reason. Type a reason and tap Add again to add them anyway. The reason is logged. A student can never be put on a permit spot.
 
-00:01:57.880 --> 00:02:02.900
+00:02:25.860 --> 00:02:32.133
+Here the first two filled the position, so Peyton wasn't added yet. The panel says it's full, and asks.
+
+00:02:32.333 --> 00:02:41.540
+Tap Yes, add them anyway, to overfill it. It's logged as an admin overfill. Volunteers can never overfill; they get the waitlist.
+
+00:02:42.390 --> 00:02:47.410
 Done. The roster reloads with them on it, and each person gets an email.
