@@ -122,7 +122,14 @@
         '<p class="small" style="margin-top:12px">' + (rows.length > 1 ? 'Each signature has to be in its own box: the student\'s on top, the parent or guardian\'s below.' : 'This box is only for the parent or guardian\'s signature.') + ' Is each one in the right place?</p>' +
         '<button class="btn primary" id="sigok" type="button">Yes, file it</button><button class="btn" id="signo" type="button">No, let me fix it</button></div>';
       document.body.appendChild(d);
-      function close(v) { d.remove(); urls.forEach(function (u) { URL.revokeObjectURL(u); }); (v ? ok : no)(); }
+      // Dec 17 (Nick): Back / swipe back = "No, let me fix it" instead of leaving the page.
+      var pushed = false, onPop = function () { pushed = false; close(false); };
+      try { history.pushState({ sigCheck: 1 }, '', location.href); pushed = true; window.addEventListener('popstate', onPop); } catch (e) {}
+      function close(v) {
+        if (!d.parentNode) return; d.remove(); urls.forEach(function (u) { URL.revokeObjectURL(u); }); window.removeEventListener('popstate', onPop);
+        if (pushed) { pushed = false; try { history.back(); } catch (e) {} }
+        (v ? ok : no)();
+      }
       d.querySelector('#sigok').addEventListener('click', function () { close(true); });
       d.querySelector('#signo').addEventListener('click', function () { close(false); });
     });

@@ -252,8 +252,9 @@
       '<div style="font:700 20px \'Space Grotesk\',Inter,sans-serif;color:#0B2545">Add the Hub to your home screen</div>' + body +
       '<button id="a2hsOk" style="width:100%;min-height:46px;margin-top:14px;border:0;border-radius:12px;background:#0B2545;color:#fff;font:600 15px Inter,sans-serif">Got it</button>' +
       '<div style="text-align:center;margin-top:10px;font-size:14px"><a href="/help/home-screen/" target="_blank" rel="noopener" style="color:#0B2545">See the full guide</a></div></div>';
-    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.id === 'a2hsOk') ov.parentNode.removeChild(ov); });
-    document.body.appendChild(ov);
+    var close = function (fromPop) { if (ov.parentNode) ov.parentNode.removeChild(ov); if (fromPop !== true) sheetDone(close); };
+    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.id === 'a2hsOk') close(); });
+    document.body.appendChild(ov); sheetOpen(close);
   }
 
   // ---------- helpers
@@ -347,8 +348,15 @@
   /** Dec 2 (Nick): the phone's / browser's Back does what our ← Back button does. A page with a Back button keeps one extra
    *  history entry; pressing the browser's Back pops it and we tap our own Back button instead of leaving the site. */
   function backSel() { return '#back,#rback,#fback,#gback,#mback,#msback,#tback,#sback'; }
+  /** Dec 17 (Nick): Back / swipe back closes any popup instead of leaving the page. sheetOpen(close) when a popup opens
+   *  (one history entry, shared if a popup replaces another); close(true) runs on Back; a close by its own button calls sheetDone(close). */
+  function sheetOpen(close) { try { if (window.__hubSheet) window.__hubSheet = null; else history.pushState({ hubSheet: 1 }, '', location.href); window.__hubSheet = close; } catch (e) {} }
+  function sheetDone(close) { if (window.__hubSheet !== close) return; window.__hubSheet = null; window.__hubSkipPop = true; try { history.back(); } catch (e) { window.__hubSkipPop = false; } }
   function backTrap() { try { if (!window.__hubTrap && root.querySelector(backSel())) { history.pushState({ hubTrap: 1 }, '', location.href); window.__hubTrap = true; } } catch (e) {} }
   window.addEventListener('popstate', function () {
+    // Dec 17 (Nick): an open bottom sheet (Parking / Event info / ticket pickup) closes on Back instead of leaving the page.
+    if (window.__hubSheet) { var f = window.__hubSheet; window.__hubSheet = null; f(true); return; }
+    if (window.__hubSkipPop) { window.__hubSkipPop = false; return; }   // our own history.back() after Done
     if (!window.__hubTrap) return;
     window.__hubTrap = false;
     var b = root.querySelector(backSel());
@@ -689,7 +697,8 @@
       if (window.qrcode) drawQr(); else { var qs = document.createElement('script'); qs.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'; qs.onload = drawQr; qs.onerror = function () { window.qrcode = null; drawQr(); }; document.body.appendChild(qs); }
     }
     var lock = null; try { navigator.wakeLock && navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () {}); } catch (e) {}
-    var close = function () { try { lock && lock.release(); } catch (e) {} ov.remove(); document.removeEventListener('keydown', esc1); };
+    var close = function (fromPop) { try { lock && lock.release(); } catch (e) {} ov.remove(); document.removeEventListener('keydown', esc1); if (fromPop !== true) sheetDone(close); };
+    sheetOpen(close);
     var esc1 = function (e) { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', esc1);
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
@@ -758,7 +767,8 @@
       '<div style="font-size:14.5px;line-height:1.5;background:' + box + ';border-radius:12px;padding:12px;overflow-wrap:anywhere">' + txt + '</div>' +
       '<button id="pkx" style="margin-top:12px;width:100%;min-height:46px;border:0;border-radius:12px;background:' + (dk ? '#F5B700' : '#0B2545') + ';color:' + (dk ? '#0B2545' : '#fff') + ';font:700 15px Inter,sans-serif;cursor:pointer">Done</button></div>';
     document.body.appendChild(ov);
-    var close = function () { ov.remove(); document.removeEventListener('keydown', k1); };
+    var close = function (fromPop) { ov.remove(); document.removeEventListener('keydown', k1); if (fromPop !== true) sheetDone(close); };
+    sheetOpen(close);
     var k1 = function (e) { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', k1);
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
@@ -1958,7 +1968,8 @@
     try { var qr = window.qrcode(0, 'M'); qr.addData(x.url); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); var sv = box.querySelector('svg'); if (sv) { sv.style.width = '100%'; sv.style.height = '100%'; sv.style.display = 'block'; } }
     catch (e) { box.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
     var lock = null; try { navigator.wakeLock && navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () {}); } catch (e) {}
-    var close = function () { try { lock && lock.release(); } catch (e) {} ov.remove(); document.removeEventListener('keydown', esc1); };
+    var close = function (fromPop) { try { lock && lock.release(); } catch (e) {} ov.remove(); document.removeEventListener('keydown', esc1); if (fromPop !== true) sheetDone(close); };
+    sheetOpen(close);
     var esc1 = function (e) { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', esc1);
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
