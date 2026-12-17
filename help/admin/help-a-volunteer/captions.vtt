@@ -1,25 +1,37 @@
 WEBVTT
 
-00:00:00.550 --> 00:00:10.050
-Part nineteen: fix a name or a code. On a volunteer's admin page, you can fix their name, email them their code, or give them a new one.
+00:00:00.550 --> 00:00:12.640
+Part nineteen. On a volunteer's admin page, you can show them a sign-in QR code, add hours they worked off the sign-up, fix their name, or email them their code, or a new one.
 
-00:00:10.900 --> 00:00:13.439
-Look up the volunteer. That's part two.
+00:00:13.490 --> 00:00:18.888
+Look up the volunteer. That's part two. Below their details is More for this volunteer.
 
-00:00:13.639 --> 00:00:17.190
-Below their details is More for this volunteer.
+00:00:19.088 --> 00:00:27.686
+Add off-signup hours for them: they worked a past stand but were never on the sign-up. It adds one line to that stand's log, for approval.
 
-00:00:18.040 --> 00:00:23.353
+00:00:27.886 --> 00:00:33.360
+Show sign-in QR for their phone puts them on the Hub in person, with no texting.
+
+00:00:34.210 --> 00:00:36.259
+The QR is their personal link.
+
+00:00:36.459 --> 00:00:41.451
+They scan it with their phone camera. Their page opens, and their phone remembers them.
+
+00:00:41.651 --> 00:00:46.650
+Only show it to them in person. Give them a new code stops it. Tap Done.
+
+00:00:47.500 --> 00:00:52.813
 Fix their name: first and last as on their ID, and what they go by. Tap Save the name.
 
-00:00:23.553 --> 00:00:30.350
+00:00:53.013 --> 00:00:59.810
 Their Drive folder and files are renamed too, and the old name is kept, so searches still find them.
 
-00:00:31.200 --> 00:00:37.451
+00:01:00.660 --> 00:01:06.911
 Email them their code sends it to the email on file. Same limits as when they ask for it themselves.
 
-00:00:37.651 --> 00:00:45.119
+00:01:07.111 --> 00:01:14.579
 Give them a new code if someone else got hold of theirs. Their old code and links stop working right away. It takes a second tap.
 
-00:00:45.319 --> 00:00:48.590
+00:01:14.779 --> 00:01:18.050
 Leave the box checked to email them the new code.
