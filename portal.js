@@ -187,7 +187,13 @@
     var ua = navigator.userAgent || '', ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var android = /Android/.test(ua), standalone = false;
     try { standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) {}
-    var on = (A2HS_LIVE || ENV !== 'LIVE'), o = { ios: ios, android: android, standalone: standalone, on: on, prompt: null, done: false };
+    // Dec 17 (Nick: "depends on iOS and how their QR code reader opens the website"): which iPhone browser opened the page.
+    //  safari: Safari, or Safari's own sheet (Camera / Code Scanner) — the 3 taps work.  chrome: Chrome for iPhone — Share is in its address bar.
+    //  inapp: a viewer inside another app (Google app, Facebook, Instagram, a scanner app) or Firefox/Edge — no reliable
+    //  Add to Home Screen there, so the card offers "Open in Safari" (x-safari-https:, iOS 17+) and a Copy link fallback.
+    var iosKind = !ios ? '' : /CriOS\//.test(ua) ? 'chrome' :
+      (/FxiOS|EdgiOS|OPiOS|DuckDuckGo|GSA\/|FBAN|FBAV|FB_IAB|Instagram|Snapchat|LinkedInApp|Line\/|Twitter|MicroMessenger|Pinterest/.test(ua) || !/Safari\//.test(ua)) ? 'inapp' : 'safari';
+    var on = (A2HS_LIVE || ENV !== 'LIVE'), o = { ios: ios, iosKind: iosKind, android: android, standalone: standalone, on: on, prompt: null, done: false };
     if (!on) return o;
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); o.prompt = e; });
     window.addEventListener('appinstalled', function () { o.done = true; try { localStorage.setItem(PFX + 'a2hsDone', '1'); } catch (x) {} var c = document.getElementById('a2hs'); if (c) c.parentNode.removeChild(c); });
@@ -213,12 +219,18 @@
       '<div style="display:flex;gap:12px;align-items:center"><img src="/apple-touch-icon.png" alt="" style="width:44px;height:44px;border-radius:10px;flex:none">' +
       '<div><b>Put the Hub on your home screen</b><div class="small muted">One tap to this page, like an app. Nothing to download from an app store.</div></div></div>' +
       a2hsSteps() +
-      '<div class="center small" style="margin-top:8px"><a href="#" id="a2hsDid">I already added it</a> &nbsp;·&nbsp; <a href="#" id="a2hsNo">Not now</a></div></div>';
+      (A2.iosKind === 'inapp' ? '' : '<div class="center small" style="margin-top:8px"><a href="#" id="a2hsDid">I already added it</a> &nbsp;·&nbsp; ') +
+      (A2.iosKind === 'inapp' ? '<div class="center small" style="margin-top:8px">' : '') + '<a href="#" id="a2hsNo">Not now</a></div></div>';
   }
   function a2hsGone(k) { try { localStorage.setItem(PFX + k, '1'); } catch (x) {} var c = document.getElementById('a2hs'); if (c) c.parentNode.removeChild(c); }
   function a2hsWire() {
     on('#a2hsNo', 'click', function (e) { e.preventDefault(); a2hsGone('a2hsNo'); });
     on('#a2hsDid', 'click', function (e) { e.preventDefault(); A2.done = true; a2hsGone('a2hsDone'); });
+    on('#a2hsCopy', 'click', function (e) {
+      e.preventDefault(); var b = this, u = location.origin + location.pathname;
+      try { navigator.clipboard.writeText(u).then(function () { b.textContent = 'Link copied. Paste it in Safari.'; }, function () { window.prompt('Copy this link, then paste it in Safari:', u); }); }
+      catch (x) { window.prompt('Copy this link, then paste it in Safari:', u); }
+    });
     on('#a2hsGo', 'click', function () {
       if (A2.prompt && !A2.ios) {
         var p = A2.prompt; A2.prompt = null;
@@ -235,6 +247,14 @@
     var share = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0B2545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11v9h12v-9"/></svg>';
     var ic = function (x) { return '<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:#EEF2F7;border:1px solid #d6dde6;fill:#0B2545;vertical-align:middle;margin:0 2px">' + x + '</span>'; };
     var li = function (n, t) { return '<div style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><span style="flex:none;width:26px;height:26px;border-radius:50%;background:#0B2545;color:#F5B700;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px">' + n + '</span><div style="line-height:1.5">' + t + '</div></div>'; };
+    if (A2.ios && A2.iosKind === 'inapp') return '<div style="line-height:1.5;margin:12px 0">This page opened inside another app, which can\'t add it to your home screen. ' +
+      '<b>Open it in Safari</b> first, then follow the steps there.</div>' +
+      '<a class="btn primary" href="x-safari-' + esc(location.origin + location.pathname) + '" style="display:block;text-align:center;text-decoration:none">Open in Safari</a>' +
+      '<div class="center small" style="margin-top:8px">Didn\'t open? <a href="#" id="a2hsCopy">Copy the link</a>, open Safari, and paste it.</div>';
+    if (A2.ios && A2.iosKind === 'chrome') return li(1, 'Tap Share ' + ic(share) + ' at the right end of the address bar.<br><span style="color:#64748B;font-size:13px">Don\'t see it? Tap ' + ic(dots(false)) + ' at the bottom, then <b>Share</b>.</span>') +
+      li(2, 'Scroll down and tap <b>Add to Home Screen</b>.') +
+      li(3, 'Leave <b>Open as Web App</b> on and tap <b>Add</b>.') +
+      '<div style="background:#FEF3C7;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45;color:#78350F"><b>Then sign in once</b> inside the new icon. It keeps its own sign-in, separate from Chrome. Use your code, or <b>Email me my code</b>.</div>';
     return A2.ios ?
       li(1, 'Tap ' + ic(dots(false)) + ' next to the address bar, then <b>Share</b> ' + ic(share) + '.<br><span style="color:#64748B;font-size:13px">Older iPhone: tap Share ' + ic(share) + ' on the bottom bar.</span>') +
       li(2, 'Scroll down and tap <b>Add to Home Screen</b>.') +
