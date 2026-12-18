@@ -1089,6 +1089,10 @@
         o += '<div>' + esc(x.start || '') + (x.end ? '–' + esc(x.end) : '') + '</div>';
         if (x.spot) o += '<div>Your spot: <b>' + esc(x.spot) + '</b></div>';   // Dec 10 (75)
         o += '<div id="xann">' + annHtml(x.ann, x.sann) + '</div>';   // Dec 16 (78): special announcements (the crew load refreshes them)
+        // Dec 18 (Nick): add this shift to a calendar. Google's link works on phones; iPhone / Mac / Outlook subscribes to all their shifts (updates on its own).
+        if (x.gcal) o += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><a class="btn sm" style="margin-top:0" href="' + esc(x.gcal) + '" target="_blank" rel="noopener">' + ICON.cal + 'Add to Google Calendar</a>' +
+          (sh.cal && sh.cal.webcal ? '<a class="btn sm" style="margin-top:0" href="' + esc(sh.cal.webcal) + '">' + ICON.cal + 'iPhone / Mac / Outlook</a>' : '') + '</div>' +
+          (x.req ? '<div class="small muted">Adds the time you\'re on now. If your time request is approved, change the event (iPhone / Mac / Outlook updates on its own).</div>' : '');
         if (x.youCoLead) o += '<div class="small">You\'re the <b>co-lead</b>: same access as the stand lead' + (x.lead ? ' (' + esc(x.lead) + ')' : '') + '.</div>';
         else if (x.youLead) o += '<div class="small">You\'re the stand lead.' + (x.coLead ? ' Co-lead: ' + esc(x.coLead) + '.' : '') + '</div>';
         else if (x.lead) o += '<div class="small">Stand lead: ' + esc(x.lead) + (x.leadPhone ? ' · <a href="' + telLink(x.leadPhone) + '">Call</a> · <a href="' + telLink(x.leadPhone, 'sms', hiText(x.lead, meName(d), ', on your ' + (x.stand || 'stand') + ' crew for ' + (x.date || 'the game'))) + '">Text</a>' : x.phoneLater ? ' <span class="muted">(call/text show closer to the shift)</span>' : '') + '</div>';
