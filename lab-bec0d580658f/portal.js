@@ -2843,19 +2843,20 @@
     if (wait.length) o += '<div class="small muted" style="margin-top:6px">Waitlist: ' + esc(wait.join(', ')) + '</div>';
     return o + '</div>';
   }
-  /** Places someone of type t could go (other stands), each with its open count. v = "code\u0001task". */
-  function bTargets(t, notCode) {
+  /** Places someone could go, each with its open count. v = "code\u0001task". Dec 18 (Candy): any position of any type
+   *  (a Permit person into a Non-permit spot, a whole crew into an all-permit grab and go); type t is listed first.
+   *  notCode skips a whole stand (the one being removed); notTask skips one position (where they are now). */
+  function bTargets(t, notCode, notTask) {
     var out = [];
     bStands().forEach(function (st) {
       if (st.code === notCode) return;
-      var ps = st.positions.filter(function (p) { return bType(p) === t; }); if (!ps.length) return;
-      var multi = ps.length > 1;
-      ps.forEach(function (p) {
-        var open = p.q - p.people.length;
-        out.push({ v: st.code + '\u0001' + p.task, code: st.code, task: p.task, open: open, label: bName(st.code) + ' · ' + bTy(t) + (multi ? ' ' + p.time : '') + ' (' + (open > 0 ? open + ' open' : 'full') + ')' });
+      st.positions.forEach(function (p) {
+        if (p.task === notTask) return;
+        var pt = bType(p), multi = st.positions.filter(function (z) { return bType(z) === pt; }).length > 1, open = p.q - p.people.length;
+        out.push({ v: st.code + '\u0001' + p.task, code: st.code, task: p.task, open: open, same: pt === t, label: bName(st.code) + ' · ' + bTy(pt) + (multi ? ' ' + p.time : '') + ' (' + (open > 0 ? open + ' open' : 'full') + ')' });
       });
     });
-    return out;
+    return out.filter(function (x) { return x.same; }).concat(out.filter(function (x) { return !x.same; }));
   }
   function bDraw(flash) {
     var r = BOARD.r, can2 = adminLevel() >= 2, can3 = adminLevel() >= 3, sts = bStands(), f = 0, q = 0;
@@ -2863,6 +2864,12 @@
     var o = adminBar() + '<div class="card"><div class="row"><button class="btn sm" id="bback">← Roster</button><b>Stand board · ' + esc(r.name) + ' · ' + esc(r.day) + '</b></div>' +
       '<p class="small muted" style="margin:6px 0 0">' + sts.length + ' stand' + (sts.length === 1 ? '' : 's') + ' · ' + f + ' of ' + q + ' filled · <a href="#" id="brefresh">Refresh</a></p>' +
       (flash ? '<p style="color:#1e7e34;font-weight:bold;margin:8px 0 0">' + esc(flash) + '</p>' : '') + '<p class="err" id="bmsg"></p></div>';
+    // Dec 18 (Nick): board changes email nobody until "Done moving, send emails" (one email each, from where they started to where they ended)
+    var held = r.held || [];
+    if (held.length) o += '<div class="card" style="background:#ecfdf5;border:1px solid #6ee7b7"><b style="color:#065f46">✉ ' + held.length + ' ' + (held.length === 1 ? 'person hasn\'t' : 'people haven\'t') + ' been emailed yet</b>' +
+      '<div class="small" style="margin-top:4px">' + esc(held.map(function (x) { return String(x.name).split(' ')[0] + (x.kind === 'rename' ? ' (renamed)' : ''); }).join(', ')) + '</div>' +
+      '<button class="btn primary" id="bsend" style="width:100%;margin-top:8px">Done moving, send emails</button>' +
+      '<div class="small muted">Keep moving as much as you like first: each person gets one email with where they ended up, and anyone moved back to where they started gets none. If nobody taps this, they go out on their own after 2 hours with no changes.</div></div>';
     // What changed: renamed stands (on record) + people moved from this screen
     var mv = r.moves || [], bm = BOARD.moved;
     if (mv.length || bm.length) {
@@ -2879,7 +2886,7 @@
         var nums = Object.keys(ph);
         o += '<div style="margin-top:10px;border-top:1px solid #fde68a;padding-top:8px"><b>Moved to another stand</b> · ' + esc(Object.keys(by).map(function (k) { return by[k].join(', ') + ' → ' + k; }).join('; ')) + '</div>' +
           (nums.length ? '<button class="btn sm' + (BOARD.textedMoved ? '' : ' primary') + '" id="bmvt" style="width:100%;margin-top:4px">' + (BOARD.textedMoved ? '✓ Texted · text them again' : 'Group text the movers (' + nums.length + ')') + '</button>' : '') +
-          '<div class="small muted">Each one was also emailed by the Hub.</div>';
+          '<div class="small muted">' + (held.length ? 'The Hub emails them too when you tap Done moving, send emails.' : 'Each one was also emailed by the Hub.') + '</div>';
       }
       o += '</div>';
     }
@@ -2888,21 +2895,25 @@
       '<div style="display:flex;gap:6px;margin-top:6px;align-items:end;flex-wrap:wrap"><label class="small">Stand Lead<select id="baddl"><option>1</option><option>0</option></select></label>' +
       '<label class="small">Permit<input id="baddp" type="number" min="0" max="20" value="2" style="width:4em"></label><label class="small">Non-permit<input id="baddnp" type="number" min="0" max="20" value="3" style="width:4em"></label>' +
       '<button class="btn primary" id="baddgo">Add</button></div><p class="small muted" id="baddmsg">It opens for sign-up right away, at the game\'s stand times. Times and other details stay in Manage stands.</p></div>';
-    o += '<div style="height:' + (BOARD.picked.length ? 190 : 0) + 'px"></div>';
+    o += '<div style="height:' + (BOARD.picked.length ? 240 : 0) + 'px"></div>';
     if (BOARD.picked.length) {
-      var t = BOARD.picked[0].t, tg = bTargets(t, BOARD.picked[0].code);
+      var P0 = BOARD.picked, t = P0[0].t, one = P0.every(function (k) { return k.task === P0[0].task; }), tg = bTargets(t, '', one ? P0[0].task : ''), types = {};
+      P0.forEach(function (k) { types[bTy(k.t)] = 1; });
+      var canSwap = P0.length === 2 && P0[0].task !== P0[1].task;
       o += '<div id="bbar" style="position:fixed;left:0;right:0;bottom:0;z-index:60;background:#0b2545;color:#fff;padding:10px 12px calc(14px + env(safe-area-inset-bottom))"><div style="max-width:760px;margin:0 auto">' +
-        '<b>' + BOARD.picked.length + ' picked: ' + esc(BOARD.picked.map(function (k) { return k.name; }).join(', ')) + ' (' + bTy(t) + ')</b>' +
+        '<b>' + P0.length + ' picked: ' + esc(P0.map(function (k) { return k.name; }).join(', ')) + ' (' + esc(Object.keys(types).join(', ')) + ')</b>' +
+        (canSwap ? '<button class="btn" id="bswap" style="width:100%;margin:8px 0 0;background:#fff;color:#0b2545;font-weight:bold">⇄ Swap ' + esc(String(P0[0].name).split(' ')[0]) + ' and ' + esc(String(P0[1].name).split(' ')[0]) + '</button>' : '') +
         '<div style="display:flex;gap:6px;margin-top:8px"><select id="bdest" style="flex:1 1 auto;width:auto;min-width:0;font-size:16px;margin:0"><option value="">Move to…</option>' + tg.map(function (x) { return '<option value="' + esc(x.v) + '"' + (BOARD.dest === x.v ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
         '<button class="btn" id="bmove" style="flex:0 0 auto;width:auto;margin:0;background:#fbbf24;color:#0b2545;border-color:#fbbf24;font-weight:bold">Move</button><button class="btn" id="bpickx" style="flex:0 0 auto;width:auto;margin:0;background:transparent;color:#fff">✕</button></div>' +
-        '<div class="small" id="bwarn" style="color:#fcd34d;margin-top:6px"></div></div></div>';
+        '<div class="small" id="bwarn" style="color:#fcd34d;margin-top:6px"></div>' +
+        '<input id="breason" maxlength="200" placeholder="Reason (it is logged)" style="display:' + (BOARD.rsArm ? 'block' : 'none') + ';width:100%;box-sizing:border-box;margin-top:6px;font-size:16px"></div></div>';
     }
     h(o + footer()); wireAdminBar();
     bWire();
   }
   function bWarn() {
     var w = document.getElementById('bwarn'), d = document.getElementById('bdest'); if (!w || !d) return;
-    var tg = bTargets(BOARD.picked[0].t, BOARD.picked[0].code).filter(function (x) { return x.v === d.value; })[0], n = BOARD.picked.length;
+    var tg = bTargets(BOARD.picked[0].t).filter(function (x) { return x.v === d.value; })[0], n = BOARD.picked.length;
     w.textContent = tg && tg.open < n ? 'Only ' + Math.max(tg.open, 0) + ' open there. Moving ' + (n === 2 ? 'both' : n === 1 ? 'them' : 'all ' + n) + ' overfills it by ' + (n - Math.max(tg.open, 0)) + '. It asks first.' : '';
   }
   function bErr(e, id) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); var m = document.getElementById(id || 'bmsg'); if (m) { m.className = 'err'; m.textContent = e.message; } else alert(e.message); }
@@ -2921,11 +2932,19 @@
       if (i >= list.length) {
         done.forEach(function (k) { BOARD.moved.push({ name: k.name, phone: k.phone, to: bName(code) }); });
         BOARD.textedMoved = false;
-        return bReload('Moved ' + (prior + done.length) + ' to ' + bName(code) + '. Each one gets a short email; anyone on the waitlist moves up into the spots they left.');
+        BOARD.reason = ''; return bReload('Moved ' + (prior + done.length) + ' to ' + bName(code) + '. Emails wait until you tap Done moving, send emails.');
       }
       var k = list[i];
-      call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: task, overfill: !!overfill })).then(function () { done.push(k); i++; next(); })
+      call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: task, overfill: !!overfill, hold: true, reason: BOARD.reason || '' })).then(function () { done.push(k); i++; next(); })
         .catch(function (e) {
+          if (/Type a reason to add them anyway/.test(e.message)) {   // paperwork not complete: a Manager / Full admin can still move them with a reason
+            btn.disabled = false; btn.textContent = 'Move with reason';
+            var w2 = document.getElementById('bwarn'); if (w2) w2.textContent = e.message;
+            var ri = document.getElementById('breason'); if (ri) { ri.style.display = 'block'; ri.focus(); }
+            done.forEach(function (d) { BOARD.moved.push({ name: d.name, phone: d.phone, to: bName(code) }); });
+            BOARD.rsArm = { list: list.slice(i), dest: dest, prior: prior + done.length, overfill: !!overfill };
+            return;
+          }
           if (!overfill && /anyway and overfill it\?$/.test(e.message)) {
             btn.disabled = false; btn.textContent = 'Yes, overfill';
             var w = document.getElementById('bwarn'); if (w) w.textContent = e.message;
@@ -2948,15 +2967,37 @@
       r.stands.forEach(function (st) { st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.key === key) hit = { key: key, name: x.name, phone: bPhone(x.phone), t: bType(p), code: st.code, task: p.task }; }); }); });
       if (!hit || adminLevel() < 2 || BOARD.ren || BOARD.rem) return;
       var j = -1; BOARD.picked.forEach(function (k, n) { if (k.key === key) j = n; });
-      if (j >= 0) BOARD.picked.splice(j, 1);
-      else { if (BOARD.picked.length && (BOARD.picked[0].t !== hit.t || BOARD.picked[0].code !== hit.code)) BOARD.picked = []; BOARD.picked.push(hit); }
+      BOARD.ofArm = null; BOARD.rsArm = null; BOARD.reason = '';
+      if (j >= 0) BOARD.picked.splice(j, 1); else BOARD.picked.push(hit);   // Dec 18 (Candy): pick anyone, any type, any stand
       var y = window.scrollY; bDraw(); window.scrollTo(0, y);
     });
-    on('#bpickx', 'click', function () { var y = window.scrollY; BOARD.picked = []; BOARD.dest = ''; bDraw(); window.scrollTo(0, y); });
-    on('#bdest', 'change', function () { BOARD.dest = this.value; BOARD.ofArm = null; bWarn(); var b = document.getElementById('bmove'); if (b) b.textContent = 'Move'; });
+    on('#bpickx', 'click', function () { var y = window.scrollY; BOARD.picked = []; BOARD.dest = ''; BOARD.ofArm = null; BOARD.rsArm = null; BOARD.reason = ''; bDraw(); window.scrollTo(0, y); });
+    on('#bswap', 'click', function () {   // Dec 18 (Candy): one-step swap; seat counts don't change
+      var b = this, A = BOARD.picked[0], B = BOARD.picked[1], ri = document.getElementById('breason'), rv = ri && ri.style.display !== 'none' ? ri.value.trim() : '';
+      b.disabled = true; b.textContent = 'Swapping…';
+      call('adminHubDo', adminReq({ op: 'swap', key: A.key, key2: B.key, hold: true, reason: rv })).then(function (x) {
+        BOARD.moved.push({ name: A.name, phone: A.phone, to: bName(B.code) }); BOARD.moved.push({ name: B.name, phone: B.phone, to: bName(A.code) });
+        BOARD.picked = []; BOARD.textedMoved = false; bReload(x.text + ' Emails wait until you tap Done moving, send emails.');
+      }).catch(function (e) {
+        b.disabled = false; b.textContent = '⇄ Swap them';
+        if (/Type a reason to add them anyway/.test(e.message) && ri) { ri.style.display = 'block'; ri.focus(); b.textContent = '⇄ Swap with reason'; }
+        var w = document.getElementById('bwarn'); if (w) w.textContent = e.message; else bErr(e);
+      });
+    });
+    on('#bsend', 'click', function () {
+      var b = this; b.disabled = true; b.textContent = 'Sending…';
+      call('adminHubDo', adminReq({ op: 'boardSend', src: r.src, date: r.date })).then(function (x) { bReload(x.text); })
+        .catch(function (e) { b.disabled = false; b.textContent = 'Done moving, send emails'; bErr(e); });
+    });
+    on('#bdest', 'change', function () { BOARD.dest = this.value; BOARD.ofArm = null; BOARD.rsArm = null; bWarn(); var b = document.getElementById('bmove'); if (b) b.textContent = 'Move'; });
     bWarn();
     on('#bmove', 'click', function () {
       if (BOARD.ofArm) { var a = BOARD.ofArm; BOARD.ofArm = null; return bMoveRun(a.list, a.dest, true, this, a.prior); }
+      if (BOARD.rsArm) {
+        var rv = (document.getElementById('breason') || {}).value || '';
+        if (rv.trim().length < 5) return bErr(new Error('Type a short reason first (it is logged).'));
+        var ra = BOARD.rsArm; BOARD.rsArm = null; BOARD.reason = rv.trim(); return bMoveRun(ra.list, ra.dest, ra.overfill, this, ra.prior);
+      }
       var d = document.getElementById('bdest').value; if (!d) return bErr(new Error('Pick where they go first.'));
       bMoveRun(BOARD.picked.slice(), d, false, this);
     });
@@ -2966,7 +3007,7 @@
       var b = this, code = BOARD.ren, v = document.getElementById('bren').value.trim(), m = document.getElementById('brenmsg');
       if (!bNumbered(code)) v = v.toUpperCase();
       b.disabled = true; b.textContent = 'Saving…';
-      call('adminStandRename', adminReq({ src: r.src, date: r.date, from: code, to: v })).then(function () {
+      call('adminStandRename', adminReq({ src: r.src, date: r.date, from: code, to: v, hold: true })).then(function () {
         BOARD.ren = ''; bReload('Renamed ' + bName(code) + ' to ' + v + '.');
       }).catch(function (e) { b.disabled = false; b.textContent = 'Save'; bErr(e, 'brenmsg'); });
     });
@@ -2976,7 +3017,8 @@
     on('#bbest', 'click', function () {
       var st = r.stands.filter(function (s) { return s.code === BOARD.rem; })[0], used = {};
       st.positions.forEach(function (p) { p.people.forEach(function (x) {
-        var best = null; bTargets(bType(p), st.code).forEach(function (tg) { var o = tg.open - (used[tg.v] || 0); if (o > 0 && (!best || o > best.o)) best = { v: tg.v, o: o }; });
+        var best = null, all = bTargets(bType(p), st.code);
+        [true, false].forEach(function (same) { if (best) return; all.forEach(function (tg) { if (tg.same !== same) return; var o = tg.open - (used[tg.v] || 0); if (o > 0 && (!best || o > best.o)) best = { v: tg.v, o: o }; }); });   // same type first
         if (best) { BOARD.ra[x.key] = best.v; used[best.v] = (used[best.v] || 0) + 1; }
       }); });
       var y = window.scrollY; bDraw(); window.scrollTo(0, y);
@@ -2995,7 +3037,7 @@
               .catch(function (e) { b.disabled = false; b.textContent = 'Remove ' + bName(st.code); bErr(e, 'bremmsg'); });
           }
           var l = list[i], to = l.to.split('\u0001');
-          call('adminHubDo', adminReq({ op: 'move', key: l.key, src: r.src, date: r.date, task: to[1], overfill: !!overfill })).then(function () {
+          call('adminHubDo', adminReq({ op: 'move', key: l.key, src: r.src, date: r.date, task: to[1], overfill: !!overfill, hold: true })).then(function () {
             BOARD.moved.push({ name: l.name, phone: l.phone, to: bName(to[0]) }); i++; next();
           }).catch(function (e) {
             list = list.slice(i);
