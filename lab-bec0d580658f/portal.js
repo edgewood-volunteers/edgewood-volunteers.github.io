@@ -864,7 +864,7 @@
         '<div><div class="ev">' + esc(next.event || next.date) + '</div><div class="ev-sub">' + esc(nd ? next.date : '') + (nd && next.stand ? ' · ' : '') + esc(next.stand || '') + '</div>' +
         (next.start ? '<div class="ev-sub">' + esc(next.start) + (next.end ? ' – ' + esc(next.end) : '') + '</div>' : '') + '</div></div>';
       out += annHtml(next.ann, next.sann) + ticketHtml(next);   // Dec 16 (78): ticket stub / no ticket line, Parking info pill
-      if (next.spot) out += '<div class="note" style="background:#e0f2fe;color:#0c4a6e;border-radius:8px;padding:8px 10px;margin-top:8px">Your spot: <b>' + esc(next.spot) + '</b></div>';   // Dec 10: spot within the stand (75)
+      if (next.spot) out += '<div class="note" style="background:#e0f2fe;color:#0c4a6e;border-radius:8px;padding:8px 10px;margin-top:8px">Your location: <b>' + esc(next.spot) + '</b></div>';   // Dec 10: spot within the stand (75)
       if (next.moved) out += '<div class="note" style="background:#fef3c7;color:#7c2d12;border-radius:8px;padding:8px 10px;margin-top:8px"><b>Stand moved:</b> was ' + esc(next.moved.from) + ', now <b>' + esc(next.moved.to) + '</b>. Same shift, just report to ' + esc(next.moved.to) + '.</div>';   // Dec 2: stand renamed (59)
       if (next.youLead) out += '<div class="lead"><span><b>' + (next.youCoLead ? 'You\'re the co-lead' + (next.lead ? ' with ' + esc(next.lead) : '') + '.' : 'You\'re the stand lead.') + '</b>' + fillHtml(next.fill) + '</span></div>';
       else if (next.lead) {
@@ -1090,7 +1090,7 @@
       var x = i.x, o = '<div class="card inner"><b>' + esc(x.date) + (x.event ? ' · ' + esc(x.event) : '') + '</b><div>' + esc(x.stand) + '</div>';
       if (i.up) {
         o += '<div>' + esc(x.start || '') + (x.end ? '–' + esc(x.end) : '') + '</div>';
-        if (x.spot) o += '<div>Your spot: <b>' + esc(x.spot) + '</b></div>';   // Dec 10 (75)
+        if (x.spot) o += '<div>Your location: <b>' + esc(x.spot) + '</b></div>';   // Dec 10 (75)
         o += '<div id="xann">' + annHtml(x.ann, x.sann) + '</div>';   // Dec 16 (78): special announcements (the crew load refreshes them)
         if (x.youCoLead) o += '<div class="small">You\'re the <b>co-lead</b>: same access as the stand lead' + (x.lead ? ' (' + esc(x.lead) + ')' : '') + '.</div>';
         else if (x.youLead) o += '<div class="small">You\'re the stand lead.' + (x.coLead ? ' Co-lead: ' + esc(x.coLead) + '.' : '') + '</div>';
@@ -1206,6 +1206,18 @@
           '<textarea id="annt" maxlength="1000" rows="3" placeholder="Blank = none. Example: Meet at Gate 4 at 5:15." style="width:100%;box-sizing:border-box;margin:4px 0 0">' + esc(r.sann || '') + '</textarea>' +
           '<div style="display:flex;gap:6px;align-items:center"><button class="btn sm" id="anngo">Save announcement</button><span class="small" id="annmsg"></span></div>' +
           '<p class="small" style="margin:4px 0 0;color:#4b5563">Your crew sees it at the top of their next shift and on this page.</p></div>';
+        // Dec 19 (Nick): split stands. The lead picks each person's location on game day and can add one on the spot
+        // (Levy: "2 people to the portable"). No location = at the stand itself, so leaving it blank is fine.
+        var locs = r.locs || [];
+        o += '<div style="border:1px solid #7dd3fc;background:#f0f9ff;border-radius:10px;padding:8px 10px;margin:8px 0"><label class="small" style="font-weight:bold;color:#0369a1">📍 LOCATIONS</label>' +
+          '<p class="small" style="margin:2px 0 6px;color:#0c4a6e">' + (locs.length ? 'Tonight this stand works in: ' + locs.map(function (t) { var ld = r.crew.filter(function (c) { return (c.lead || c.colead) && c.spot === t; }).map(function (c) { return c.name; }); var nd = (r.locNeed || {})[t], ndt = nd ? ['L', 'P', 'N'].filter(function (y) { return nd[y]; }).map(function (y) { return nd[y] + ' ' + { L: 'lead', P: 'Permit', N: 'Non-permit' }[y]; }).join(', ') : ''; return '<b>' + esc(t) + '</b>' + (ndt ? ' needs ' + esc(ndt) : '') + (ld.length ? ' (lead: ' + esc(ld.join(', ')) + ')' : ''); }).join(' · ') + '. Pick a location under each person below. Blank = at the stand. A lead or co-lead with a location runs that spot.' : 'One place tonight? Nothing to do here. If you\'re asked to send people somewhere else (like a portable), add it here.') + '</p>' +
+          (locs.length && r.crew.some(function (c) { return c.key && !c.spot; }) ? '<button class="btn sm" id="locbest" style="margin-right:6px">✦ Best fit</button>' : '') +
+          '<button class="btn sm" id="locadd">＋ Add a location</button><div id="locbox" style="display:none;margin-top:6px">' +
+          '<input id="locname" maxlength="40" placeholder="Location name, like Portable 7" style="width:100%;box-sizing:border-box;margin:0 0 6px">' +
+          '<div class="small" style="font-weight:bold;margin-bottom:2px">Who goes there? (tick them, or skip and pick later)</div>' +
+          r.crew.filter(function (c) { return c.key; }).map(function (c) { return '<label class="small" style="display:block;padding:3px 0"><input type="checkbox" class="locwho" value="' + esc(c.key) + '" style="width:auto;margin:0 6px 0 0">' + esc(c.name) + (c.spot ? ' <span class="muted">(now ' + esc(c.spot) + ')</span>' : '') + '</label>'; }).join('') +
+          '<div style="display:flex;gap:6px;margin-top:6px"><button class="btn primary sm" id="locgo">Add location</button><button class="btn sm" id="loccx">Cancel</button></div></div>' +
+          '<p class="small" id="locmsg" style="margin:4px 0 0"></p></div>';
         var reqs = r.crew.filter(function (c) { return c.req && !c.me; });
         if (reqs.length) o += '<div style="border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:8px 10px;margin:8px 0"><b>Time requests (' + reqs.length + ')</b>' + reqs.map(function (c) {
           return '<div style="border-top:1px solid #fde68a;padding:6px 0"><b>' + esc(c.name) + '</b> <span class="small muted">· ' + esc(c.pos) + '</span><div class="small">Asked for <b>' + esc(c.req) + '</b> instead of ' + esc(c.time) + (c.reqNote ? ': “' + esc(c.reqNote) + '”' : '') + '</div>' +
@@ -1217,7 +1229,7 @@
           (c.missing && c.missing.length && !(c.permitSpot && c.missing.every(function (m) { return /permit|alcohol/i.test(m); })) ? ' <span class="err small">missing: ' + esc(c.missing.join(', ')) + '</span>' : '') : '';
         o += '<div class="hrow"' + (r.lead && c.atc && !c.permitSpot && !c.lead ? ' style="border-left:4px solid #16a34a;padding-left:8px"' : '') + '><span><b>' + esc(c.name) + '</b>' + (c.me ? ' <span class="small muted">(you)</span>' : '') + (c.lead ? ' <span class="small muted">· lead</span>' : '') + (c.colead ? ' <span class="small" style="color:#b45309;font-weight:bold">· co-lead</span>' : '') + (r.lead && c.minor ? ' <span class="small muted">(minor)</span>' : '') + (r.lead ? atcBadge(c) : '') + tag +
           (r.lead && c.atc && !c.permitSpot && !c.lead ? '<div class="small" style="color:#16a34a;font-weight:bold">Has a permit · could work a Permit spot</div>' : '') +   // Dec 8 (Nick)
-          '<div class="small muted">' + (c.spot ? '<b style="color:#0c4a6e">' + esc(c.spot) + '</b> · ' : '') + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div></span>' +
+          '<div class="small muted">' + (c.spot ? '<b style="color:#0c4a6e">' + esc(c.spot) + '</b> · ' : '') + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div>' + crLocSel(r, c) + '</span>' +
           (r.lead && !c.me && c.phone ? '<span class="acts" style="display:flex;gap:4px;align-self:center;flex-shrink:0"><a class="btn sm" style="height:auto" href="' + telLink(c.phone) + '">Call</a><a class="btn sm" href="' + telLink(c.phone, 'sms', hiText(c.first + (c.parent ? '\'s parent' : ''), r.me, ', your stand lead for ' + r.stand + ' on ' + r.date)) + '" style="height:auto">Text</a></span>' : '') + '</div>';
       });
       // Dec 2 (Nick): open spots on the stand, so the crew can see what's left; leads can send an invite to fill one.
@@ -1287,6 +1299,32 @@
         call('myCoLead', rq({ key: myKey, target: cs.value })).then(function (x) { document.getElementById('comsg').innerHTML = '<span style="color:#1e7e34;font-weight:bold">' + esc(x.text) + '</span>'; setTimeout(reload, 1200); })
           .catch(function (e) { cg.disabled = false; cg.textContent = 'Save'; document.getElementById('comsg').textContent = e.message; });
       };
+      on('.crloc', 'change', function () {
+        var sel = this, ok = sel.parentNode.querySelector('.crlocok'); sel.disabled = true; ok.textContent = 'Saving…'; ok.style.color = '';
+        call('myLocation', rq({ key: myKey, target: sel.getAttribute('data-k'), spot: sel.value })).then(function () { sel.disabled = false; sel.setAttribute('data-was', sel.value); ok.textContent = '✓ Saved'; ok.style.color = '#1e7e34'; })
+          .catch(function (e) { sel.disabled = false; sel.value = sel.getAttribute('data-was'); ok.textContent = e.message; ok.style.color = '#b91c1c'; });
+      });
+      on('#locbest', 'click', function () {
+        var b = this, m = document.getElementById('locmsg'), plan = locBestFit(r.locs || [], r.locNeed || {}, r.crew.filter(function (c) { return c.key; }).map(function (c) { return { key: c.key, t: c.lead ? 'L' : c.permitSpot ? 'P' : 'N', spot: c.spot || '' }; })), i = 0;
+        if (!plan.length) return; b.disabled = true;
+        var next = function () {
+          if (i >= plan.length) { m.innerHTML = '<span style="color:#1e7e34;font-weight:bold">Placed ' + plan.length + '. Change anyone with the Location under their name.</span>'; return setTimeout(reload, 1000); }
+          b.textContent = 'Placing ' + (i + 1) + ' of ' + plan.length + '…';
+          call('myLocation', rq({ key: myKey, target: plan[i].key, spot: plan[i].spot })).then(function () { i++; next(); })
+            .catch(function (e) { b.disabled = false; b.textContent = '✦ Best fit'; m.textContent = e.message; m.style.color = '#b91c1c'; });
+        };
+        next();
+      });
+      on('#locadd', 'click', function () { this.style.display = 'none'; document.getElementById('locbox').style.display = ''; document.getElementById('locname').focus(); });
+      on('#loccx', 'click', function () { document.getElementById('locbox').style.display = 'none'; document.getElementById('locadd').style.display = ''; });
+      on('#locgo', 'click', function () {
+        var b = this, nm = document.getElementById('locname').value.trim(), m = document.getElementById('locmsg');
+        if (!nm) { m.textContent = 'Type the location name first.'; m.style.color = '#b91c1c'; return; }
+        var ks = [].slice.call(document.querySelectorAll('.locwho:checked')).map(function (x) { return x.value; });
+        b.disabled = true; b.textContent = 'Adding…';
+        call('myLocation', rq({ key: myKey, add: nm, targets: ks })).then(function (x) { m.innerHTML = '<span style="color:#1e7e34;font-weight:bold">' + esc(x.text) + '</span>'; setTimeout(reload, 1000); })
+          .catch(function (e) { b.disabled = false; b.textContent = 'Add location'; m.textContent = e.message; m.style.color = '#b91c1c'; });
+      });
       on('.treq', 'click', function () {
         var b = this, yes = b.getAttribute('data-a') === '1', note = '';   // declining twice-tap; they're told to talk to the lead
         if (!yes && b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap again to decline'; b.style.background = '#b91c1c'; b.style.color = '#fff'; return; }
@@ -2765,6 +2803,28 @@
   function atcBadge(x) { return x.atc ? ' <span title="ATC alcohol permit on file" style="background:#16a34a;color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle">&#10003; ATC</span>' : ''; }
   /** Dec 10 (Nick, 12/12 portables): spots within a stand. The sign-up stays the same; an admin names the stand's spots
    *  (Grab & Go, Portable 3...) and picks one per person. Hours and payouts stay on the stand. No email goes out. */
+  /** Dec 19 (Nick): Best fit for a split stand. people = [{ key, t: 'L'|'P'|'N', spot }]; need = { loc: { L, P, N } }.
+   *  Each person with no location goes where their position is still most needed; with no counts set, to the location with the fewest people. */
+  function locBestFit(locs, need, people) {
+    var have = {}, tot = {}, out = [];
+    locs.forEach(function (t) { have[t] = { L: 0, P: 0, N: 0 }; tot[t] = 0; });
+    people.forEach(function (x) { if (x.spot && have[x.spot]) { have[x.spot][x.t]++; tot[x.spot]++; } });
+    people.filter(function (x) { return !x.spot; }).sort(function (a, b) { return 'LPN'.indexOf(a.t) - 'LPN'.indexOf(b.t); }).forEach(function (x) {
+      var best = null, gap = 0;
+      locs.forEach(function (t) { var g = ((need[t] || {})[x.t] || 0) - have[t][x.t]; if (g > gap) { gap = g; best = t; } });
+      if (!best) locs.forEach(function (t) { if (best === null || tot[t] < tot[best]) best = t; });
+      if (!best) return;
+      have[best][x.t]++; tot[best]++; out.push({ key: x.key, spot: best });
+    });
+    return out;
+  }
+  /** Dec 19: the lead's Location picker for one crew member in My crew (saves in place, myLocation). */
+  function crLocSel(r, c) {
+    if (!r.lead || !c.key || !(r.locs || []).length) return '';
+    var opts = r.locs.slice(); if (c.spot && opts.indexOf(c.spot) < 0) opts.push(c.spot);
+    return '<div class="small" style="margin-top:2px">Location <select class="crloc" data-k="' + esc(c.key) + '" data-was="' + esc(c.spot || '') + '" style="width:auto;min-width:130px;margin:0;padding:2px 6px"><option value="">At the stand</option>' +
+      opts.map(function (t) { return '<option' + (t === c.spot ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select> <span class="crlocok"></span></div>';
+  }
   /** Dec 10 (75) spots, shown as LOCATIONS (Dec 19, Nick): one crew working a few places under one lead and one time sheet.
    *  No comma box: the stand's Split button opens a list of names (+ Add another, ✕ to drop one). */
   function rosterSpots(st, edit, rc) {
@@ -2772,9 +2832,9 @@
     if (st.canceled || !sp.length) return '<div class="spedit" id="sped-' + esc(st.code) + '"></div>';
     var cnt = {}, none = 0;
     st.positions.forEach(function (q) { q.people.forEach(function (y) { if (y.spot) cnt[y.spot] = (cnt[y.spot] || 0) + 1; else none++; }); });
-    var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; return esc(t) + ' <b>' + (cnt[t] || 0) + '</b>' + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') +
+    var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; var ldr = []; st.positions.forEach(function (q) { var ql = q.lead || /stand lead|chair/i.test(q.task || ''); q.people.forEach(function (y) { if ((ql || y.co) && y.spot === t) ldr.push((y.name || '').split(' ')[0]); }); }); var nd = (st.need || {})[t], ndt = nd ? ['L', 'P', 'N'].filter(function (y) { return nd[y]; }).map(function (y) { return nd[y] + ' ' + { L: 'lead', P: 'Permit', N: 'Non-permit' }[y]; }).join(', ') : ''; return esc(t) + ' <b>' + (cnt[t] || 0) + (ndt ? ' of ' + ['L', 'P', 'N'].reduce(function (a, y) { return a + (nd[y] || 0); }, 0) : '') + '</b>' + (ndt ? ' <span class="small muted">(needs ' + esc(ndt) + ')</span>' : '') + (ldr.length ? ' <span class="small">(lead ' + esc(ldr.join(', ')) + ')</span>' : '') + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') +
       (none ? ' · <span style="color:#b45309">no location yet <b>' + none + '</b></span>' : '');
-    var nextLoc = none && edit ? '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><b>Next:</b> pick a <b>Location</b> under each person. ' + none + ' to go.</div>' : '';
+    var nextLoc = none && edit ? '<div class="small" style="margin:6px 0;padding:6px 10px;border-radius:8px;background:#f0f9ff;color:#0c4a6e">Pick a <b>Location</b> under each person, or leave it to the stand lead: they can pick and add locations from My crew on game day. ' + none + ' not placed yet (that\'s OK).<div style="margin-top:6px"><button class="btn sm spbest" data-code="' + esc(st.code) + '" style="width:auto">✦ Best fit: place the ' + none + '</button></div></div>' : '';
     return '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7"><span class="small" style="color:#0369a1;font-weight:bold;letter-spacing:.06em">SPLIT INTO</span> <span class="small">' + sum + '</span>' + nextLoc +
       '</div><div class="spedit" id="sped-' + esc(st.code) + '"></div>';
   }
@@ -2782,23 +2842,27 @@
   function rosterSplit(st, save) {
     var box = document.getElementById('sped-' + st.code); if (!box) return;
     if (box.innerHTML) { box.innerHTML = ''; return; }
-    var nm = window.hubStandName ? window.hubStandName(st.code) : st.code, names = (st.spots || []).slice();
-    if (names.length < 2) names = names.length ? names.concat(['']) : [nm, ''];
+    var nm = window.hubStandName ? window.hubStandName(st.code) : st.code, names = (st.spots || []).slice(), need = names.map(function (t) { return Object.assign({}, (st.need || {})[t] || {}); });
+    if (names.length < 2) { if (!names.length) { names = [nm]; need = [{}]; } names.push(''); need.push({}); }
+    var cnt = function (i, y, label) { return '<label class="small" style="display:inline-flex;align-items:center;gap:3px;margin-right:8px">' + label + ' <input class="spc" data-i="' + i + '" data-y="' + y + '" type="number" min="0" max="99" inputmode="numeric" value="' + (need[i][y] || '') + '" placeholder="0" style="width:3.2em;margin:0;padding:2px 4px;font-size:16px"></label>'; };
     var draw = function () {
       box.innerHTML = '<div style="border:1px solid #bae6fd;background:#f0f9ff;color:#1f2937;border-radius:10px;padding:8px 10px;margin:6px 0"><b>Split ' + esc(nm) + '</b>' +
-        '<div class="small muted" style="margin:2px 0 6px">Same lead, one time sheet.</div>' +
-        names.map(function (t, i) { return '<div style="display:flex;gap:6px;margin:4px 0"><input class="spn" data-i="' + i + '" maxlength="40" value="' + esc(t) + '" placeholder="Location ' + (i + 1) + ' name, like ' + (i ? 'Portable 3' : 'Main counter') + '" style="flex:1;margin:0;font-size:16px">' +
-          '<button class="btn sm spx" data-i="' + i + '" style="width:auto" title="Drop this location">✕</button></div>'; }).join('') +
+        '<div class="small muted" style="margin:2px 0 6px">One time sheet for the whole stand. Optional: how many of each position each location needs, so Best fit and the lead place people right.</div>' +
+        names.map(function (t, i) { return '<div style="border-top:1px solid #bae6fd;padding:6px 0"><div style="display:flex;gap:6px"><input class="spn" data-i="' + i + '" maxlength="40" value="' + esc(t) + '" placeholder="Location ' + (i + 1) + ' name, like ' + (i ? 'Portable 3' : 'Main counter') + '" style="flex:1;margin:0;font-size:16px">' +
+          '<button class="btn sm spx" data-i="' + i + '" style="width:auto" title="Drop this location">✕</button></div>' +
+          '<div style="margin-top:4px">' + cnt(i, 'L', 'Lead') + cnt(i, 'P', 'Permit') + cnt(i, 'N', 'Non-permit') + '</div></div>'; }).join('') +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm spadd" style="width:auto">+ Add</button><button class="btn sm primary spgo" style="width:auto">Save split</button><button class="btn sm spno" style="width:auto">Cancel</button></div>' +
-        '<p class="small spm" style="margin:4px 0 0">' + ((st.spots || []).length ? '✕ them all to un-split.' : 'Then pick a Location under each person.') + '</p></div>';
-      var grab = function () { Array.prototype.forEach.call(box.querySelectorAll('.spn'), function (x) { names[+x.getAttribute('data-i')] = x.value; }); };
-      Array.prototype.forEach.call(box.querySelectorAll('.spx'), function (x) { x.onclick = function () { grab(); names.splice(+x.getAttribute('data-i'), 1); draw(); }; });
-      box.querySelector('.spadd').onclick = function () { grab(); names.push(''); draw(); var all = box.querySelectorAll('.spn'); all[all.length - 1].focus(); };
+        '<p class="small spm" style="margin:4px 0 0">' + ((st.spots || []).length ? '✕ them all to un-split.' : 'Then pick a Location under each person, or leave that to the stand lead on game day. Need a lead at a location? Add or Move someone into Stand Lead (it lets you go over the count), then pick their location.') + '</p></div>';
+      var grab = function () { Array.prototype.forEach.call(box.querySelectorAll('.spn'), function (x) { names[+x.getAttribute('data-i')] = x.value; });
+        Array.prototype.forEach.call(box.querySelectorAll('.spc'), function (x) { need[+x.getAttribute('data-i')][x.getAttribute('data-y')] = Math.max(0, parseInt(x.value, 10) || 0); }); };
+      Array.prototype.forEach.call(box.querySelectorAll('.spx'), function (x) { x.onclick = function () { grab(); var i = +x.getAttribute('data-i'); names.splice(i, 1); need.splice(i, 1); draw(); }; });
+      box.querySelector('.spadd').onclick = function () { grab(); names.push(''); need.push({}); draw(); var all = box.querySelectorAll('.spn'); all[all.length - 1].focus(); };
       box.querySelector('.spno').onclick = function () { box.innerHTML = ''; };
       box.querySelector('.spgo').onclick = function () {
-        grab(); var list = names.map(function (t) { return t.replace(/,/g, ' ').trim(); }).filter(String);
+        grab(); var list = [], nd = {};
+        names.forEach(function (t, i) { t = t.replace(/,/g, ' ').trim(); if (!t) return; list.push(t); nd[t] = need[i]; });
         if (list.length === 1) { var m = box.querySelector('.spm'); m.className = 'small err spm'; m.textContent = 'A split needs at least two locations (or drop them all to un-split).'; return; }
-        save(this, list.join(', '), list.length ? 'Split saved. Next: under each person in ' + nm + ', pick their Location.' : nm + ' is one stand again.');
+        save(this, list, nd, list.length ? 'Split saved. Next: under each person in ' + nm + ', pick their Location.' : nm + ' is one stand again.');
       };
     };
     draw();
@@ -3194,13 +3258,34 @@
       if (box.innerHTML) { box.innerHTML = ''; return; }
       // Dec 19 (Nick): remove always leaves an undo. The stand stays in the list, marked removed, with "Undo: put it back".
       box.innerHTML = '<div style="border:1px solid #fecaca;background:#fef2f2;color:#1f2937;border-radius:10px;padding:8px;margin:6px 0">' +
-        '<b>Remove ' + esc(nm) + '?</b> ' + (n ? n + ' still on it: Move them first, or their spots get canceled.' : 'Nobody is on it.') + ' You can <b>Undo</b>.' +
-        '<div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm rscx" style="width:auto;color:#b91c1c">Remove ' + esc(nm) + (n ? ' and cancel ' + n + ' spot' + (n === 1 ? '' : 's') : '') + '</button></div>' +
+        '<b>Remove ' + esc(nm) + '?</b> ' + (n ? n + ' still on it. Best fit moves them to open spots on other stands (same position first, they get one email each), or cancel their spots.' : 'Nobody is on it.') + ' You can <b>Undo</b>.' +
+        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' + (n ? '<button class="btn sm primary rsbest" style="width:auto">✦ Best fit: move ' + n + ', then remove</button>' : '') + '<button class="btn sm rscx" style="width:auto;color:#b91c1c">Remove ' + esc(nm) + (n ? ' and cancel ' + n + ' spot' + (n === 1 ? '' : 's') : '') + '</button></div>' +
         '<p class="small rsm" style="margin:4px 0 0"></p></div>';
       var go = function (b, cancel, label) {
         twoTap(b, label, function () {
           b.disabled = true; b.textContent = 'Removing…';
           call('adminBoardRemove', adminReq({ src: src, date: date, code: code, cancel: cancel, reason: 'Stand removed' })).then(function (x) { back(nm + ' removed. It stays in the list: tap Undo to put it back.'); }).catch(function (e) { b.disabled = false; fail(e, box.querySelector('.rsm')); });
+        });
+      };
+      var bb = box.querySelector('.rsbest');
+      if (bb) bb.onclick = function () {
+        var used = {}, plan = [], left = [], st0 = r.stands.filter(function (s) { return s.code === code; })[0];
+        var tg = []; r.stands.forEach(function (s) { if (s.code === code || s.canceled) return; s.positions.forEach(function (p) { tg.push({ task: p.task, code: s.code, t: bType(p), open: p.q - p.people.length }); }); });
+        st0.positions.forEach(function (p) { var t = bType(p); p.people.forEach(function (x) {
+          var best = null; [true, false].forEach(function (same) { if (best) return; tg.forEach(function (g) { if ((g.t === t) !== same) return; var o = g.open - (used[g.task] || 0); if (o > 0 && (!best || o > best.o)) best = { g: g, o: o }; }); });
+          if (best) { used[best.g.task] = (used[best.g.task] || 0) + 1; plan.push({ key: x.key, name: x.name, task: best.g.task, to: best.g.code }); } else left.push(x.name);
+        }); });
+        var m = box.querySelector('.rsm');
+        if (left.length) { m.className = 'small err rsm'; m.textContent = 'Not enough open spots on other stands for ' + left.join(', ') + '. Move them by hand first (Move lets you go over), then Remove.'; return; }
+        twoTap(bb, 'Tap again: move ' + plan.length + ' and remove ' + nm, function () {
+          var i = 0; bb.disabled = true;
+          var next = function () {
+            if (i >= plan.length) return call('adminBoardRemove', adminReq({ src: src, date: date, code: code, cancel: true, reason: 'Stand removed' })).then(function () { back('Moved ' + plan.length + ' (Best fit) and removed ' + nm + '. It stays in the list: tap Undo to put it back (people stay where they were moved).'); }).catch(function (e) { bb.disabled = false; fail(e, m); });
+            bb.textContent = 'Moving ' + (i + 1) + ' of ' + plan.length + '…';
+            call('adminHubDo', adminReq({ op: 'move', key: plan[i].key, src: src, date: date, task: plan[i].task })).then(function () { i++; next(); })
+              .catch(function (e) { bb.disabled = false; bb.textContent = 'Try again'; plan = plan.slice(i); i = 0; fail(e, m); });
+          };
+          next();
         });
       };
       var c = box.querySelector('.rscx');
@@ -3318,9 +3403,22 @@
           sel.disabled = false; sel.setAttribute('data-was', v); tag.style.color = '#16a34a'; tag.textContent = '✓ Saved'; homeC(true);
         }).catch(function (e) { sel.disabled = false; sel.value = was; tag.style.color = '#b91c1c'; tag.textContent = e.message; if (/expired|sign in with google/i.test(e.message)) adminFail(e); });
       });
+      on('.spbest', 'click', function () {
+        var b = this, c = b.getAttribute('data-code'), st = r.stands.filter(function (x) { return x.code === c; })[0]; if (!st) return;
+        var ppl = []; st.positions.forEach(function (p) { p.people.forEach(function (x) { ppl.push({ key: x.key, t: bType(p), spot: x.spot || '' }); }); });
+        var plan = locBestFit(st.spots || [], st.need || {}, ppl), i = 0; if (!plan.length) return;
+        b.disabled = true;
+        var next = function () {
+          if (i >= plan.length) { state.keepY = window.scrollY; homeC(true); return adminRoster(ROSTER.src, ROSTER.date, 'Best fit placed ' + plan.length + '. Change anyone with the Location under their name.'); }
+          b.textContent = 'Placing ' + (i + 1) + ' of ' + plan.length + '…';
+          call('adminHubDo', adminReq({ op: 'spot', key: plan[i].key, spot: plan[i].spot })).then(function () { i++; next(); })
+            .catch(function (e) { b.disabled = false; b.textContent = '✦ Best fit (try again)'; if (/expired|sign in with google/i.test(e.message)) adminFail(e); else b.insertAdjacentHTML('afterend', '<p class="err small">' + esc(e.message) + '</p>'); });
+        };
+        next();
+      });
       on('.rsplit', 'click', function () {
         var c = this.getAttribute('data-code'), st = r.stands.filter(function (x) { return x.code === c; })[0]; if (!st) return;
-        rosterSplit(st, function (b, spots, say) { rdo(b, { op: 'spots', src: ROSTER.src, date: ROSTER.date, code: c, spots: spots }, 'Saving…', say); });
+        rosterSplit(st, function (b, spots, need, say) { rdo(b, { op: 'spots', src: ROSTER.src, date: ROSTER.date, code: c, spots: spots, need: need }, 'Saving…', say); });
         var bx = document.getElementById('sped-' + c); if (bx && bx.innerHTML) { var f = bx.querySelector('.spn'); if (f) f.focus(); }
       });
       on('.cosel', 'change', function () { var v = this.value, was = this.getAttribute('data-was'); if (v === was) return; rdo(this, { op: 'colead', key: v || was || this.getAttribute('data-ref'), target: v }); });
