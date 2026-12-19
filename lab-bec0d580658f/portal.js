@@ -2768,7 +2768,7 @@
     if (st.canceled || (!edit && !(st.spots || []).length)) return '';
     var sp = st.spots || [], cnt = {}, none = 0;
     st.positions.forEach(function (q) { q.people.forEach(function (y) { if (y.spot) cnt[y.spot] = (cnt[y.spot] || 0) + 1; else none++; }); });
-    var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; return esc(t) + ' <b>' + (cnt[t] || 0) + '</b>' + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') + (sp.length && none ? ' · <span style="color:#b45309">no spot <b>' + none + '</b></span>' : '');
+    var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; return esc(t) + ' <b>' + (cnt[t] || 0) + '</b>' + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') + (sp.length && none ? ' · <span style="color:#b45309">no location yet <b>' + none + '</b></span>' : '');
     // Dec 19 (Nick): "spots" read like stands. These are LOCATIONS inside one stand (one lead, one time sheet), e.g. grab & go + portables.
     // Collapsed when a stand has none; a separate stand is made with Add a stand instead.
     var head = sp.length ? '<span class="small" style="color:#0369a1;font-weight:bold;letter-spacing:.06em">LOCATIONS IN THIS STAND</span> <span class="small">' + sum + '</span>' : '';
@@ -2776,7 +2776,8 @@
       '<div class="small muted">For one crew working a few places, like the main stand plus portables. For a separate crew with its own lead, use Add a stand instead.</div>' +
       '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><input class="spnames" data-code="' + esc(st.code) + '" value="" placeholder="Grab & Go, Portable 3, Portable 7" style="flex:1;min-width:200px;margin:0">' +
       '<button class="btn sm spsave" data-code="' + esc(st.code) + '">Save locations</button></div><div class="small muted">Comma between locations. People see theirs on their next shift; the lead sees everyone\'s. No email goes out.</div></div></details>';
-    return '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7">' + head +
+    var nextLoc = sp.length && none && edit ? '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><b>Next step:</b> under each person below, use the <b>Location</b> box to pick where they work. ' + none + ' ' + (none === 1 ? 'person still needs' : 'people still need') + ' one. Each pick saves by itself.</div>' : '';
+    return '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7">' + head + nextLoc +
       (edit ? '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><input class="spnames" data-code="' + esc(st.code) + '" value="' + esc(sp.join(', ')) + '" placeholder="Grab & Go, Portable 3, Portable 7" style="flex:1;min-width:200px;margin:0">' +
         '<button class="btn sm spsave" data-code="' + esc(st.code) + '">Save locations</button></div><div class="small muted">Comma between locations. People see theirs on their next shift; the lead sees everyone\'s. No email goes out.</div>' : '') + '</div>';
   }
@@ -3196,7 +3197,7 @@
       if (!r.stands.some(function (st) { return /^S\d{4,5}$/i.test(st.code); })) n = n.toUpperCase();
       b.disabled = true; b.textContent = 'Adding…';
       call('adminBoardAdd', adminReq({ src: src, date: date, name: n, lead: +document.getElementById('raddl').value, permit: +document.getElementById('raddp').value, non: +document.getElementById('raddnp').value }))
-        .then(function (x) { back(x.text + ' Use Move on anyone to put them there.'); }).catch(function (e) { b.disabled = false; b.textContent = 'Add stand'; fail(e, m); });
+        .then(function (x) { state.keepY = null; homeC(true); adminRoster(src, date, x.text + ' Next: tap Move on each person who goes there and pick ' + n + ' from the list (or use Swap).'); }).catch(function (e) { b.disabled = false; b.textContent = 'Add stand'; fail(e, m); });
     });
     on('#rswx', 'click', function () { ROSTER_SWAP = null; adminRoster(src, date); });
     on('.rswap', 'click', function () {
@@ -3235,7 +3236,8 @@
           '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + (!st.canceled && sn.length ? '<a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '">Text this stand (' + sn.length + ')</a>' : '') +
           (!st.canceled && adminLevel() >= 3 ? '<button class="btn sm rsren" data-code="' + esc(st.code) + '">Rename</button><button class="btn sm rsrem" data-code="' + esc(st.code) + '" style="color:#b91c1c">Remove</button>' : '') +
           (st.canceled && adminLevel() >= 3 ? '<button class="btn sm primary rsundo" data-code="' + esc(st.code) + '" style="width:auto">Undo: put it back</button>' : '') + '</span></h2>' +
-          '<div class="rsbox" id="rsbox-' + esc(st.code) + '"></div>';   // Dec 19 (Nick): one screen per game: rename / remove / add stands right on the roster
+          '<div class="rsbox" id="rsbox-' + esc(st.code) + '"></div>' +
+          (!st.canceled && adminLevel() >= 2 && !st.positions.some(function (p) { return p.people.length; }) ? '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><b>This stand is empty.</b> To fill it, tap <b>Move</b> on a person in another stand and pick ' + esc(window.hubStandName ? window.hubStandName(st.code) : st.code) + ' from the list, or tap <b>+ Add people</b> below.</div>' : '');   // Dec 19 (Nick): one screen per game: rename / remove / add stands right on the roster
         o += rosterSpots(st, adminLevel() >= 2, rc);   // Dec 10 (75)
         var sa = (r.standAnn || {})[st.code] || '';   // Dec 16 (78): the stand's announcement (the lead's, or set here)
         if (!st.canceled && (canAnn || sa)) o += '<details style="margin:6px 0"' + (sa ? ' open' : '') + '><summary class="small" style="cursor:pointer;color:#b45309;font-weight:bold">📣 Stand announcement' + (sa ? '' : ' (none)') + '</summary>' +
@@ -3279,9 +3281,9 @@
       wireReach(rc, r);
       on('.rop', 'click', function () { adminAct(this.getAttribute('data-op'), this.getAttribute('data-key'), this.getAttribute('data-name'), this.getAttribute('data-task')); });
       rosterStandTools(r, src, date);
-      var rdo = function (b, body, busy) {   // Dec 2: co-lead + time requests
+      var rdo = function (b, body, busy, say) {   // Dec 2: co-lead + time requests. say = the message to show instead of the server's
         b.disabled = true; var t0 = b.textContent; if (busy) b.textContent = busy;
-        call('adminHubDo', adminReq(body)).then(function (x) { state.keepY = window.scrollY; adminRoster(ROSTER.src, ROSTER.date, x.text); })
+        call('adminHubDo', adminReq(body)).then(function (x) { state.keepY = window.scrollY; adminRoster(ROSTER.src, ROSTER.date, say || x.text); })
           .catch(function (e) { b.disabled = false; if (busy) b.textContent = t0; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); alertBox(e.message); });
       };
       var alertBox = function (m) { var a = document.getElementById('act'); a.innerHTML = '<p class="err">' + esc(m) + '</p>'; a.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
@@ -3294,7 +3296,7 @@
           sel.disabled = false; sel.setAttribute('data-was', v); tag.style.color = '#16a34a'; tag.textContent = '✓ Saved'; homeC(true);
         }).catch(function (e) { sel.disabled = false; sel.value = was; tag.style.color = '#b91c1c'; tag.textContent = e.message; if (/expired|sign in with google/i.test(e.message)) adminFail(e); });
       });
-      on('.spsave', 'click', function () { var c = this.getAttribute('data-code'), inp = document.querySelector('.spnames[data-code="' + c + '"]'); rdo(this, { op: 'spots', src: ROSTER.src, date: ROSTER.date, code: c, spots: inp ? inp.value : '' }, 'Saving…'); });
+      on('.spsave', 'click', function () { var c = this.getAttribute('data-code'), inp = document.querySelector('.spnames[data-code="' + c + '"]'); rdo(this, { op: 'spots', src: ROSTER.src, date: ROSTER.date, code: c, spots: inp ? inp.value : '' }, 'Saving…', inp && inp.value.trim() ? 'Locations saved. Next: under each person in that stand, pick their Location.' : ''); });
       on('.cosel', 'change', function () { var v = this.value, was = this.getAttribute('data-was'); if (v === was) return; rdo(this, { op: 'colead', key: v || was || this.getAttribute('data-ref'), target: v }); });
       on('.rtq', 'click', function () {
         var b = this, yes = b.getAttribute('data-a') === '1';
