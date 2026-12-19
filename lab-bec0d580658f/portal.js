@@ -2774,9 +2774,9 @@
     st.positions.forEach(function (q) { q.people.forEach(function (y) { if (y.spot) cnt[y.spot] = (cnt[y.spot] || 0) + 1; else none++; }); });
     var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; return esc(t) + ' <b>' + (cnt[t] || 0) + '</b>' + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') +
       (none ? ' · <span style="color:#b45309">no location yet <b>' + none + '</b></span>' : '');
-    var nextLoc = none && edit ? '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><b>Next step:</b> under each person below, use the <b>Location</b> box to pick where they work. ' + none + ' ' + (none === 1 ? 'person still needs' : 'people still need') + ' one. Each pick saves by itself.</div>' : '';
+    var nextLoc = none && edit ? '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><b>Next:</b> pick a <b>Location</b> under each person. ' + none + ' to go.</div>' : '';
     return '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7"><span class="small" style="color:#0369a1;font-weight:bold;letter-spacing:.06em">SPLIT INTO</span> <span class="small">' + sum + '</span>' + nextLoc +
-      '<div class="small muted">Same lead and one time sheet for the whole crew. People see their location on their next shift. No email goes out.</div></div><div class="spedit" id="sped-' + esc(st.code) + '"></div>';
+      '</div><div class="spedit" id="sped-' + esc(st.code) + '"></div>';
   }
   /** The Split editor for one stand: a name box per location, + Add another, ✕ to drop one, Save. */
   function rosterSplit(st, save) {
@@ -2785,12 +2785,12 @@
     var nm = window.hubStandName ? window.hubStandName(st.code) : st.code, names = (st.spots || []).slice();
     if (names.length < 2) names = names.length ? names.concat(['']) : [nm, ''];
     var draw = function () {
-      box.innerHTML = '<div style="border:1px solid #bae6fd;background:#f0f9ff;color:#1f2937;border-radius:10px;padding:8px 10px;margin:6px 0"><b>Split ' + esc(nm) + ' into locations</b>' +
-        '<div class="small muted" style="margin:2px 0 6px">For one crew working a few places (main counter, grab and go, portables) with the same lead and one time sheet. For a separate crew with its own lead, use Add a stand instead.</div>' +
+      box.innerHTML = '<div style="border:1px solid #bae6fd;background:#f0f9ff;color:#1f2937;border-radius:10px;padding:8px 10px;margin:6px 0"><b>Split ' + esc(nm) + '</b>' +
+        '<div class="small muted" style="margin:2px 0 6px">Same lead, one time sheet.</div>' +
         names.map(function (t, i) { return '<div style="display:flex;gap:6px;margin:4px 0"><input class="spn" data-i="' + i + '" maxlength="40" value="' + esc(t) + '" placeholder="Location ' + (i + 1) + ' name, like ' + (i ? 'Portable 3' : 'Main counter') + '" style="flex:1;margin:0;font-size:16px">' +
           '<button class="btn sm spx" data-i="' + i + '" style="width:auto" title="Drop this location">✕</button></div>'; }).join('') +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm spadd" style="width:auto">+ Add another location</button><button class="btn sm primary spgo" style="width:auto">Save split</button><button class="btn sm spno" style="width:auto">Cancel</button></div>' +
-        '<p class="small spm" style="margin:4px 0 0">' + ((st.spots || []).length ? 'Dropping every location un-splits the stand. Anyone on a dropped location just needs a new pick.' : 'After you save, pick a Location for each person under their name.') + '</p></div>';
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm spadd" style="width:auto">+ Add</button><button class="btn sm primary spgo" style="width:auto">Save split</button><button class="btn sm spno" style="width:auto">Cancel</button></div>' +
+        '<p class="small spm" style="margin:4px 0 0">' + ((st.spots || []).length ? '✕ them all to un-split.' : 'Then pick a Location under each person.') + '</p></div>';
       var grab = function () { Array.prototype.forEach.call(box.querySelectorAll('.spn'), function (x) { names[+x.getAttribute('data-i')] = x.value; }); };
       Array.prototype.forEach.call(box.querySelectorAll('.spx'), function (x) { x.onclick = function () { grab(); names.splice(+x.getAttribute('data-i'), 1); draw(); }; });
       box.querySelector('.spadd').onclick = function () { grab(); names.push(''); draw(); var all = box.querySelectorAll('.spn'); all[all.length - 1].focus(); };
@@ -3194,8 +3194,7 @@
       if (box.innerHTML) { box.innerHTML = ''; return; }
       // Dec 19 (Nick): remove always leaves an undo. The stand stays in the list, marked removed, with "Undo: put it back".
       box.innerHTML = '<div style="border:1px solid #fecaca;background:#fef2f2;color:#1f2937;border-radius:10px;padding:8px;margin:6px 0">' +
-        '<b>Remove ' + esc(nm) + '?</b> ' + (n ? n + ' ' + (n === 1 ? 'person is' : 'people are') + ' still on it. To keep them working, Move or Swap them first. Otherwise their spots are canceled (no strike, they get the usual email).' : 'Nobody is on it.') +
-        ' It stays in this list as removed, and <b>Undo</b> puts it back' + (n ? ' with its people' : '') + '.' +
+        '<b>Remove ' + esc(nm) + '?</b> ' + (n ? n + ' still on it: Move them first, or their spots get canceled.' : 'Nobody is on it.') + ' You can <b>Undo</b>.' +
         '<div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm rscx" style="width:auto;color:#b91c1c">Remove ' + esc(nm) + (n ? ' and cancel ' + n + ' spot' + (n === 1 ? '' : 's') : '') + '</button></div>' +
         '<p class="small rsm" style="margin:4px 0 0"></p></div>';
       var go = function (b, cancel, label) {
@@ -3250,7 +3249,7 @@
       if (adminLevel() >= 3) o += '<div class="card"><b>Add a stand</b><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:end"><input id="raddn" maxlength="24" placeholder="Name, like 5E or North Grill" style="flex:1;min-width:160px;font-size:16px;margin:0">' +
         '<label class="small">Lead<select id="raddl"><option>1</option><option>0</option></select></label><label class="small">Permit<input id="raddp" type="number" min="0" max="20" value="2" style="width:4em"></label>' +
         '<label class="small">Non-permit<input id="raddnp" type="number" min="0" max="20" value="3" style="width:4em"></label><button class="btn sm primary" id="raddgo" style="width:auto">Add stand</button></div>' +
-        '<p class="small muted" id="raddmsg" style="margin:4px 0 0">Opens for sign-up right away at the game\'s stand times. Then use Move on anyone to put them there.</p></div>';
+        '<p class="small muted" id="raddmsg" style="margin:4px 0 0">Opens for sign-up right away. Then Move people in.</p></div>';
       if (ROSTER_SWAP && ROSTER_SWAP.src === src && ROSTER_SWAP.date === date) o += '<div class="card" style="border:2px solid #2563eb;background:#eff6ff;position:sticky;top:0;z-index:5"><b>Swapping ' + esc(ROSTER_SWAP.name) + '</b> · tap <b>Swap</b> on the person to trade places with. <button class="btn sm" id="rswx" style="width:auto">Cancel</button><p class="err" id="rswmsg"></p></div>';
       r.stands.forEach(function (st) {
         var sn = rc.byStand[st.code] || [];
@@ -3260,7 +3259,7 @@
           (!st.canceled && adminLevel() >= 3 ? '<button class="btn sm rsren" data-code="' + esc(st.code) + '">Rename</button><button class="btn sm rsrem" data-code="' + esc(st.code) + '" style="color:#b91c1c">Remove</button>' : '') +
           (st.canceled && adminLevel() >= 3 ? '<button class="btn sm primary rsundo" data-code="' + esc(st.code) + '" style="width:auto">Undo: put it back</button>' : '') + '</span></h2>' +
           '<div class="rsbox" id="rsbox-' + esc(st.code) + '"></div>' +
-          (!st.canceled && adminLevel() >= 2 && !st.positions.some(function (p) { return p.people.length; }) ? '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><b>This stand is empty.</b> To fill it, tap <b>Move</b> on a person in another stand and pick ' + esc(window.hubStandName ? window.hubStandName(st.code) : st.code) + ' from the list, or tap <b>+ Add people</b> below.</div>' : '');   // Dec 19 (Nick): one screen per game: rename / remove / add stands right on the roster
+          (!st.canceled && adminLevel() >= 2 && !st.positions.some(function (p) { return p.people.length; }) ? '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><b>Empty.</b> Tap <b>Move</b> on someone and pick ' + esc(window.hubStandName ? window.hubStandName(st.code) : st.code) + '.</div>' : '');   // Dec 19 (Nick): one screen per game: rename / remove / add stands right on the roster
         o += rosterSpots(st, adminLevel() >= 2, rc);   // Dec 10 (75)
         var sa = (r.standAnn || {})[st.code] || '';   // Dec 16 (78): the stand's announcement (the lead's, or set here)
         if (!st.canceled && (canAnn || sa)) o += '<details style="margin:6px 0"' + (sa ? ' open' : '') + '><summary class="small" style="cursor:pointer;color:#b45309;font-weight:bold">📣 Stand announcement' + (sa ? '' : ' (none)') + '</summary>' +
