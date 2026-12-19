@@ -2417,9 +2417,14 @@
       el.innerHTML = mb + r.games.map(function (g) {
         return '<div class="hrow"><span><b>' + esc(g.name) + '</b><div class="small muted">' + esc(g.day) + ' · ' + g.f + ' of ' + g.q + ' filled · ' +
           (g.state === 'notyet' ? (g.opensAt ? 'opens ' + esc(g.opensAt) : 'not open yet') : g.state === 'open' ? (g.closesAt ? 'open · closes ' + esc(g.closesAt) : 'open') : g.state === 'locked' ? 'closed' : esc(g.state)) + (g.canceled ? ' · ' + g.canceled + ' stand(s) canceled' : '') + '</div></span>' +
-          '<button class="btn sm rost" data-src="' + esc(g.src) + '" data-date="' + esc(g.date) + '">Roster</button></div>';
+          '<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +   // Dec 19 (Nick): Manage + Stand board right on each game, like Roster
+          (state.canManage ? '<button class="btn sm hgm" data-src="' + esc(g.src) + '" data-date="' + esc(g.date) + '">Manage</button>' : '') +
+          (adminLevel() >= 2 ? '<button class="btn sm hgb" data-src="' + esc(g.src) + '" data-date="' + esc(g.date) + '">Stand board</button>' : '') +
+          '<button class="btn sm rost" data-src="' + esc(g.src) + '" data-date="' + esc(g.date) + '">Roster</button></span></div>';
       }).join('');
       on('.rost', 'click', function () { adminRoster(this.getAttribute('data-src'), this.getAttribute('data-date')); });
+      on('.hgm', 'click', function () { adminManage(this.getAttribute('data-src').replace(/^hub:\s*/i, ''), this.getAttribute('data-date')); });
+      on('.hgb', 'click', function () { adminBoard(this.getAttribute('data-src'), this.getAttribute('data-date')); });
       on('#mstands', 'click', function () { adminManage(); });
       on('#glance', 'click', function () { toolGlance(); });
       on('#hstats', 'click', function () { toolStats(0); });
