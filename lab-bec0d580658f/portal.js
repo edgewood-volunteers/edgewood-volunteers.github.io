@@ -2409,10 +2409,20 @@
   // ---------- admin: Hub game rosters (section 24d on the Hub). Move / Remove / Add / Hand off; every action is stamped and logged.
   function adminHubList() {
     var el = document.getElementById('hubgames'); if (!el) return;
-    homeCall('adminHubGames').then(function (r) {
+    Promise.all([homeCall('adminHubGames'), homeCall('adminGlance').catch(function () { return null; })]).then(function (both) {
+      var r = both[0], gl = both[1];
       adminLevelSet(r);
       state.canManage = !!r.manage && adminLevel() >= 3;   // Hubs with section 32 (Manage stands in the admin view); Manager and up
       var mb = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">' + (state.canManage ? '<button class="btn primary" id="mstands">Manage stands: create or edit a Hub game</button>' : '') + '<button class="btn" id="glance">All games at a glance</button><button class="btn" id="hstats">Hub stats</button><button class="btn" id="htop">Top volunteers</button></div>';
+      mb = mb.replace(/<button class="btn" id="glance">[^<]*<\/button>/, '');   // Dec 19 (Nick): at a glance lives here now
+      if (gl) {   // every game with its fill, leads, stands, lock and rename right here
+        var fl = state.glFlash; state.glFlash = '';
+        el.innerHTML = mb + glanceHtml(gl, fl);
+        on('#mstands', 'click', function () { adminManage(); }); on('#hstats', 'click', function () { toolStats(0); }); on('#htop', 'click', function () { toolTop(0, 'hours'); });
+        glanceWire(gl);
+        if (fl) { var cd = el.closest('.card') || el; setTimeout(function () { cd.scrollIntoView({ block: 'start' }); }, 50); }
+        return;
+      }
       if (!r.games.length) { el.innerHTML = mb + '<p class="muted">No upcoming Hub games.</p>'; on('#mstands', 'click', function () { adminManage(); }); return; }
       el.innerHTML = mb + r.games.map(function (g) {
         return '<div class="hrow"><span><b>' + esc(g.name) + '</b><div class="small muted">' + esc(g.day) + ' · ' + g.f + ' of ' + g.q + ' filled · ' +
@@ -2524,10 +2534,11 @@
     }).catch(adminFail);
   }
   // ---------- admin: all Hub games at a glance (Nov 29): chairs / permit / non-permit fill, stands, lock toggle
-  function toolGlance(flash) {
-    adminUrl({ tool: 'glance' }); state.page = 'Portal admin glance'; spinner('Loading games…');
-    call('adminGlance', adminReq({})).then(function (r) {
-      adminLevelSet(r);
+  /** Dec 19 (Nick): "All games at a glance" is folded into the admin home's Hub games card. An old ?tool=glance link
+   *  (and every refresh after a lock / rename) lands on the admin home, scrolled to Hub games. */
+  function toolGlance(flash) { state.glFlash = flash || ''; homeC(true); adminSearch(); }
+  function glanceHtml(r, flash) {
+    {
       var can = adminLevel() >= 3, open = 0, need = 0;
       var pill = function (lbl, c) {
         if (!c.q) return '';
@@ -2539,22 +2550,24 @@
         return '<span style="font-size:12px;font-weight:bold;color:#fff;background:' + t[1] + ';border-radius:10px;padding:2px 8px;white-space:nowrap">' + esc(t[0]) + '</span>' + (g.status !== 'Auto' ? ' <span class="small muted">(set by hand)</span>' : '');
       };
       r.games.forEach(function (g) { var o = g.q - g.f; open += o; if (o > 0) need++; });
-      var o = adminBar() + '<div class="card wide"><div class="row"><button class="btn sm" id="gback">← Back</button><b>All games at a glance</b><span class="small muted">' + r.games.length + ' games · ' + open + ' open spots · ' + need + ' need help</span></div>' +
-        (flash ? '<p style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<p class="err" id="glmsg"></p>' +
-        '<p class="small muted" style="margin:6px 0 0">Permit = alcohol-permit spots. Closed = no new sign-ups or self-drops (hand-offs and admins still work).' + (can ? '' : ' Locking needs a Manager or Full admin.') + '</p></div>';
-      if (!r.games.length) o += '<div class="card"><p class="muted">No upcoming Hub games.</p></div>';
+      var o = '<p class="small muted" style="margin:4px 0">' + r.games.length + ' games · ' + open + ' open spots · ' + need + ' need help. Permit = alcohol-permit spots. Closed = no new sign-ups or self-drops (hand-offs and admins still work).' + (can ? '' : ' Locking needs a Manager or Full admin.') + '</p>' +
+        (flash ? '<p style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<p class="err" id="glmsg"></p>';
+      if (!r.games.length) o += '<p class="muted">No upcoming Hub games.</p>';
       r.games.forEach(function (g, i) {
-        o += '<div class="card wide"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>' + esc(g.day) + ' · ' + esc(g.name) + '</b> ' + stTag(g) + '</span>' +
+        o += '<div class="hrow" style="display:block;padding:10px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>' + esc(g.day) + ' · ' + esc(g.name) + '</b> ' + stTag(g) + '</span>' +
           '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (can ? '<button class="btn sm glk" data-i="' + i + '" data-st="' + (g.state === 'locked' ? 'Open' : 'Locked') + '">' + (g.state === 'locked' ? 'Unlock' : 'Lock') + '</button>' +
           (g.status !== 'Auto' ? '<button class="btn sm glk" data-i="' + i + '" data-st="Auto" title="Follow the game\'s open and lock times again">Back to auto</button>' : '') : '') +
-          '<button class="btn sm glr" data-i="' + i + '">Roster</button><button class="btn sm glb" data-i="' + i + '">Stand board</button>' + (can ? '<button class="btn sm gle" data-i="' + i + '">Edit stands</button>' : '') + '</span></div>' +
+          (can && state.canManage !== false ? '<button class="btn sm gle" data-i="' + i + '">Manage</button>' : '') + (adminLevel() >= 2 ? '<button class="btn sm glb" data-i="' + i + '">Stand board</button>' : '') + '<button class="btn sm glr" data-i="' + i + '">Roster</button></span></div>' +
           '<div style="margin-top:6px">' + pill('Stand leads', g.cats.chair) + pill('Permit', g.cats.permit) + pill('Non-permit', g.cats.non) + pill('Total', { f: g.f, q: g.q }) + '</div>' +
           (g.cats.chair.q && g.leads ? '<div class="small"><b>Stand lead' + (g.cats.chair.q > 1 ? 's' : '') + ':</b> ' + (g.leads.length ? g.leads.map(function (l) { return esc(l.name) + (g.stands.length > 1 ? ' (' + esc(l.code) + ')' : ''); }).join(' · ') : '<span style="color:#b91c1c">none yet</span>') + '</div>' : '') +
           '<div class="small muted">' + g.stands.map(function (st) { return esc(st.code) + ' ' + st.f + '/' + st.q; }).join(' · ') + (g.canceled ? ' · ' + g.canceled + ' stand(s) canceled' : '') +
           '</div>' + glMoves(g, i) + (can && g.stands.length ? '<div style="margin-top:6px"><button class="btn sm glrn" data-i="' + i + '">Rename a stand</button><div class="glrnbox" id="glrn' + i + '"></div></div>' : '') + '</div>';
       });
-      h(o + footer()); wireAdminBar();
-      on('#gback', 'click', adminSearch);
+      return o;
+    }
+  }
+  function glanceWire(r) {
+    {
       on('.glr', 'click', function () { var g = r.games[+this.getAttribute('data-i')]; adminRoster(g.src, g.date); });
       on('.glb', 'click', function () { var g = r.games[+this.getAttribute('data-i')]; adminBoard(g.src, g.date); });   // Dec 18 (81)
       on('.glmt', 'click', function () {
@@ -2601,7 +2614,7 @@
           toolGlance(g.day + ' · ' + g.name + ': ' + ({ open: 'open', locked: 'locked', notyet: 'not open yet' }[x.state] || x.state) + (st === 'Auto' ? ' (following its times again)' : '') + '.');
         }).catch(function (e) { b.disabled = false; b.textContent = lbl; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); var m = document.getElementById('glmsg'); if (m) m.textContent = e.message; });
       });
-    }).catch(adminFail);
+    }
   }
   // ---------- admin: SignUp.com games (section 29 on the Hub). Read only: who is on each stand, plus Reach out.
   function adminSuList() {
