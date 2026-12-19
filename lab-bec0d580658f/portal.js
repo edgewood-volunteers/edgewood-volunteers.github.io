@@ -140,6 +140,7 @@
       H + '[style*="background:#FEF3C7"],' + H + '[style*="background:#fef3c7"]{background:#3A2E0A !important;color:#FCD98A !important}',
       // Dec 2 (Nick's screenshot): lead crew page, time requests card (#fffbeb) stayed cream with light text; co-lead hint (#4b5563) was gray on brown
       H + '[style*="background:#fffbeb"]{background:#2A220C !important;color:#F1E3B8 !important;border-color:#7A5B0F !important}' +
+      H + '[style*="background:#f0f9ff"]{background:#0F1E3A !important;color:#BFDBFE !important;border-color:#1D4ED8 !important}' +
       H + '[style*="background:#fef2f2"]{background:#2A1416 !important;color:#FECACA !important;border-color:#7F1D1D !important}' + H + '[style*="background:#eff6ff"]{background:#0F1E3A !important;color:#BFDBFE !important;border-color:#1D4ED8 !important}' +
       H + '[style*="background:#ecfdf5"]{background:#0C2A1E !important;color:#BBF7D0 !important;border-color:#166534 !important}' + H + '[style*="background:#ecfdf5"] b{color:#86EFAC !important}' +   // Dec 19: roster remove box, swap banner, board send card + H + '[style*="border-top:1px solid #fde68a"]{border-color:#7A5B0F !important}',
       H + '[style*="color:#4b5563"]{color:#CBD5E1 !important}',
@@ -2764,22 +2765,43 @@
   function atcBadge(x) { return x.atc ? ' <span title="ATC alcohol permit on file" style="background:#16a34a;color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle">&#10003; ATC</span>' : ''; }
   /** Dec 10 (Nick, 12/12 portables): spots within a stand. The sign-up stays the same; an admin names the stand's spots
    *  (Grab & Go, Portable 3...) and picks one per person. Hours and payouts stay on the stand. No email goes out. */
+  /** Dec 10 (75) spots, shown as LOCATIONS (Dec 19, Nick): one crew working a few places under one lead and one time sheet.
+   *  No comma box: the stand's Split button opens a list of names (+ Add another, ✕ to drop one). */
   function rosterSpots(st, edit, rc) {
-    if (st.canceled || (!edit && !(st.spots || []).length)) return '';
-    var sp = st.spots || [], cnt = {}, none = 0;
+    var sp = st.spots || [];
+    if (st.canceled || !sp.length) return '<div class="spedit" id="sped-' + esc(st.code) + '"></div>';
+    var cnt = {}, none = 0;
     st.positions.forEach(function (q) { q.people.forEach(function (y) { if (y.spot) cnt[y.spot] = (cnt[y.spot] || 0) + 1; else none++; }); });
-    var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; return esc(t) + ' <b>' + (cnt[t] || 0) + '</b>' + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') + (sp.length && none ? ' · <span style="color:#b45309">no location yet <b>' + none + '</b></span>' : '');
-    // Dec 19 (Nick): "spots" read like stands. These are LOCATIONS inside one stand (one lead, one time sheet), e.g. grab & go + portables.
-    // Collapsed when a stand has none; a separate stand is made with Add a stand instead.
-    var head = sp.length ? '<span class="small" style="color:#0369a1;font-weight:bold;letter-spacing:.06em">LOCATIONS IN THIS STAND</span> <span class="small">' + sum + '</span>' : '';
-    if (!sp.length) return '<details style="margin:-4px 0 10px"><summary class="small" style="cursor:pointer;color:#0369a1">Split this crew across locations (same lead, same time sheet)…</summary><div style="padding:6px 14px;border-left:4px solid #0284c7">' +
-      '<div class="small muted">For one crew working a few places, like the main stand plus portables. For a separate crew with its own lead, use Add a stand instead.</div>' +
-      '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><input class="spnames" data-code="' + esc(st.code) + '" value="" placeholder="Grab & Go, Portable 3, Portable 7" style="flex:1;min-width:200px;margin:0">' +
-      '<button class="btn sm spsave" data-code="' + esc(st.code) + '">Save locations</button></div><div class="small muted">Comma between locations. People see theirs on their next shift; the lead sees everyone\'s. No email goes out.</div></div></details>';
-    var nextLoc = sp.length && none && edit ? '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><b>Next step:</b> under each person below, use the <b>Location</b> box to pick where they work. ' + none + ' ' + (none === 1 ? 'person still needs' : 'people still need') + ' one. Each pick saves by itself.</div>' : '';
-    return '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7">' + head + nextLoc +
-      (edit ? '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><input class="spnames" data-code="' + esc(st.code) + '" value="' + esc(sp.join(', ')) + '" placeholder="Grab & Go, Portable 3, Portable 7" style="flex:1;min-width:200px;margin:0">' +
-        '<button class="btn sm spsave" data-code="' + esc(st.code) + '">Save locations</button></div><div class="small muted">Comma between locations. People see theirs on their next shift; the lead sees everyone\'s. No email goes out.</div>' : '') + '</div>';
+    var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; return esc(t) + ' <b>' + (cnt[t] || 0) + '</b>' + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') +
+      (none ? ' · <span style="color:#b45309">no location yet <b>' + none + '</b></span>' : '');
+    var nextLoc = none && edit ? '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><b>Next step:</b> under each person below, use the <b>Location</b> box to pick where they work. ' + none + ' ' + (none === 1 ? 'person still needs' : 'people still need') + ' one. Each pick saves by itself.</div>' : '';
+    return '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7"><span class="small" style="color:#0369a1;font-weight:bold;letter-spacing:.06em">SPLIT INTO</span> <span class="small">' + sum + '</span>' + nextLoc +
+      '<div class="small muted">Same lead and one time sheet for the whole crew. People see their location on their next shift. No email goes out.</div></div><div class="spedit" id="sped-' + esc(st.code) + '"></div>';
+  }
+  /** The Split editor for one stand: a name box per location, + Add another, ✕ to drop one, Save. */
+  function rosterSplit(st, save) {
+    var box = document.getElementById('sped-' + st.code); if (!box) return;
+    if (box.innerHTML) { box.innerHTML = ''; return; }
+    var nm = window.hubStandName ? window.hubStandName(st.code) : st.code, names = (st.spots || []).slice();
+    if (names.length < 2) names = names.length ? names.concat(['']) : [nm, ''];
+    var draw = function () {
+      box.innerHTML = '<div style="border:1px solid #bae6fd;background:#f0f9ff;color:#1f2937;border-radius:10px;padding:8px 10px;margin:6px 0"><b>Split ' + esc(nm) + ' into locations</b>' +
+        '<div class="small muted" style="margin:2px 0 6px">For one crew working a few places (main counter, grab and go, portables) with the same lead and one time sheet. For a separate crew with its own lead, use Add a stand instead.</div>' +
+        names.map(function (t, i) { return '<div style="display:flex;gap:6px;margin:4px 0"><input class="spn" data-i="' + i + '" maxlength="40" value="' + esc(t) + '" placeholder="Location ' + (i + 1) + ' name, like ' + (i ? 'Portable 3' : 'Main counter') + '" style="flex:1;margin:0;font-size:16px">' +
+          '<button class="btn sm spx" data-i="' + i + '" style="width:auto" title="Drop this location">✕</button></div>'; }).join('') +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm spadd" style="width:auto">+ Add another location</button><button class="btn sm primary spgo" style="width:auto">Save split</button><button class="btn sm spno" style="width:auto">Cancel</button></div>' +
+        '<p class="small spm" style="margin:4px 0 0">' + ((st.spots || []).length ? 'Dropping every location un-splits the stand. Anyone on a dropped location just needs a new pick.' : 'After you save, pick a Location for each person under their name.') + '</p></div>';
+      var grab = function () { Array.prototype.forEach.call(box.querySelectorAll('.spn'), function (x) { names[+x.getAttribute('data-i')] = x.value; }); };
+      Array.prototype.forEach.call(box.querySelectorAll('.spx'), function (x) { x.onclick = function () { grab(); names.splice(+x.getAttribute('data-i'), 1); draw(); }; });
+      box.querySelector('.spadd').onclick = function () { grab(); names.push(''); draw(); var all = box.querySelectorAll('.spn'); all[all.length - 1].focus(); };
+      box.querySelector('.spno').onclick = function () { box.innerHTML = ''; };
+      box.querySelector('.spgo').onclick = function () {
+        grab(); var list = names.map(function (t) { return t.replace(/,/g, ' ').trim(); }).filter(String);
+        if (list.length === 1) { var m = box.querySelector('.spm'); m.className = 'small err spm'; m.textContent = 'A split needs at least two locations (or drop them all to un-split).'; return; }
+        save(this, list.join(', '), list.length ? 'Split saved. Next: under each person in ' + nm + ', pick their Location.' : nm + ' is one stand again.');
+      };
+    };
+    draw();
   }
   function spotSel(st, x, edit) {
     var sp = st.spots || [];
@@ -3234,6 +3256,7 @@
         var sn = rc.byStand[st.code] || [];
         o += '<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + esc(st.code) + (st.canceled ? ' <span class="err">canceled' + (st.why ? ': ' + esc(st.why) : '') + '</span>' : '') +
           '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + (!st.canceled && sn.length ? '<a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '">Text this stand (' + sn.length + ')</a>' : '') +
+          (!st.canceled && adminLevel() >= 2 ? '<button class="btn sm rsplit" data-code="' + esc(st.code) + '">' + ((st.spots || []).length ? 'Edit split' : 'Split') + '</button>' : '') +
           (!st.canceled && adminLevel() >= 3 ? '<button class="btn sm rsren" data-code="' + esc(st.code) + '">Rename</button><button class="btn sm rsrem" data-code="' + esc(st.code) + '" style="color:#b91c1c">Remove</button>' : '') +
           (st.canceled && adminLevel() >= 3 ? '<button class="btn sm primary rsundo" data-code="' + esc(st.code) + '" style="width:auto">Undo: put it back</button>' : '') + '</span></h2>' +
           '<div class="rsbox" id="rsbox-' + esc(st.code) + '"></div>' +
@@ -3296,7 +3319,11 @@
           sel.disabled = false; sel.setAttribute('data-was', v); tag.style.color = '#16a34a'; tag.textContent = '✓ Saved'; homeC(true);
         }).catch(function (e) { sel.disabled = false; sel.value = was; tag.style.color = '#b91c1c'; tag.textContent = e.message; if (/expired|sign in with google/i.test(e.message)) adminFail(e); });
       });
-      on('.spsave', 'click', function () { var c = this.getAttribute('data-code'), inp = document.querySelector('.spnames[data-code="' + c + '"]'); rdo(this, { op: 'spots', src: ROSTER.src, date: ROSTER.date, code: c, spots: inp ? inp.value : '' }, 'Saving…', inp && inp.value.trim() ? 'Locations saved. Next: under each person in that stand, pick their Location.' : ''); });
+      on('.rsplit', 'click', function () {
+        var c = this.getAttribute('data-code'), st = r.stands.filter(function (x) { return x.code === c; })[0]; if (!st) return;
+        rosterSplit(st, function (b, spots, say) { rdo(b, { op: 'spots', src: ROSTER.src, date: ROSTER.date, code: c, spots: spots }, 'Saving…', say); });
+        var bx = document.getElementById('sped-' + c); if (bx && bx.innerHTML) { var f = bx.querySelector('.spn'); if (f) f.focus(); }
+      });
       on('.cosel', 'change', function () { var v = this.value, was = this.getAttribute('data-was'); if (v === was) return; rdo(this, { op: 'colead', key: v || was || this.getAttribute('data-ref'), target: v }); });
       on('.rtq', 'click', function () {
         var b = this, yes = b.getAttribute('data-a') === '1';
