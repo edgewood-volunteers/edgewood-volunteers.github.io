@@ -1496,10 +1496,11 @@
     h(adminBar() + '<div class="cols"><div class="card"><h2>Find a volunteer</h2><p class="small muted">Look someone up by name, email, or phone number.</p><button class="btn primary" id="gofind">Find a volunteer</button>' +
       '<p class="small muted" style="margin-top:10px">Lists below are kept for 2 minutes so this page comes back fast. <a href="#" id="homerefresh">Refresh now</a></p></div>' +
       '<div class="card"><h2>Stands (last 3 days)</h2><div id="stands"><div class="spin"></div></div></div>' +
+      '<div class="card" id="statscard"><h2>Stats</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="hstats">Hub stats</button><button class="btn" id="htop">Top volunteers</button></div></div>' +   // Dec 19 (Nick): stats tile, nested under Stands
       '<div class="card wide"><div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;flex:1">Hub games</h2><span id="hgadd"></span></div><p class="small muted">Every change is stamped and logged.</p><div id="hubgames"><div class="spin"></div></div></div>' +
-      '<div class="card wide"><h2>Stats</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="hstats">Hub stats</button><button class="btn" id="htop">Top volunteers</button></div></div>' +   // Dec 19 (Nick): stats get their own tile
       '<div class="card wide"><h2>SignUp.com games</h2><p class="small muted">Who is working each stand, with group-text buttons. Changes still happen on SignUp.com.</p><div id="sugames"><div class="spin"></div></div></div></div>' + footer());
     wireAdminBar();
+    (function () { var sc = document.getElementById('statscard'), sd = document.getElementById('stands'), st = sd && sd.closest('.card'); if (sc && st && st.nextSibling !== sc) st.parentNode.insertBefore(sc, st.nextSibling); })();   // always in the Stands column
     on('#gofind', 'click', function () { adminFind(); });
     // Nov 21 (Nick): Game day gets its own card at the top of admin home (not inside Find a volunteer)
     var gf = document.getElementById('gofind'), gc = gf && gf.closest('.card');
