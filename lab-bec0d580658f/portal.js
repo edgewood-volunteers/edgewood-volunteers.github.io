@@ -1496,7 +1496,8 @@
     h(adminBar() + '<div class="cols"><div class="card"><h2>Find a volunteer</h2><p class="small muted">Look someone up by name, email, or phone number.</p><button class="btn primary" id="gofind">Find a volunteer</button>' +
       '<p class="small muted" style="margin-top:10px">Lists below are kept for 2 minutes so this page comes back fast. <a href="#" id="homerefresh">Refresh now</a></p></div>' +
       '<div class="card"><h2>Stands (last 3 days)</h2><div id="stands"><div class="spin"></div></div></div>' +
-      '<div class="card wide"><h2>Hub games</h2><p class="small muted">Rosters: move, remove, add or hand off. Every change is stamped and logged.</p><div id="hubgames"><div class="spin"></div></div></div>' +
+      '<div class="card wide"><div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;flex:1">Hub games</h2><span id="hgadd"></span></div><p class="small muted">Every change is stamped and logged.</p><div id="hubgames"><div class="spin"></div></div></div>' +
+      '<div class="card wide"><h2>Stats</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="hstats">Hub stats</button><button class="btn" id="htop">Top volunteers</button></div></div>' +   // Dec 19 (Nick): stats get their own tile
       '<div class="card wide"><h2>SignUp.com games</h2><p class="small muted">Who is working each stand, with group-text buttons. Changes still happen on SignUp.com.</p><div id="sugames"><div class="spin"></div></div></div></div>' + footer());
     wireAdminBar();
     on('#gofind', 'click', function () { adminFind(); });
@@ -1510,6 +1511,7 @@
       on('#goday', 'click', function () { adminDay(todayIso()); });
     }
     on('#homerefresh', 'click', function (e) { e.preventDefault(); homeC(true); window.__hubPend = {}; adminSearch(); });
+    on('#hstats', 'click', function () { toolStats(0); }); on('#htop', 'click', function () { toolTop(0, 'hours'); });
     adminHubList();
     adminSuList();
     homeCall('adminStands').then(function (r) {
@@ -2413,12 +2415,14 @@
       var r = both[0], gl = both[1];
       adminLevelSet(r);
       state.canManage = !!r.manage && adminLevel() >= 3;   // Hubs with section 32 (Manage stands in the admin view); Manager and up
-      var mb = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">' + (state.canManage ? '<button class="btn primary" id="mstands">Manage stands: create or edit a Hub game</button>' : '') + '<button class="btn" id="glance">All games at a glance</button><button class="btn" id="hstats">Hub stats</button><button class="btn" id="htop">Top volunteers</button></div>';
+      var mb = '';   // Dec 19 (Nick): games only here; "+ Add game" pill in the header, stats in their own tile
+      var ad = document.getElementById('hgadd');
+      if (ad) ad.innerHTML = state.canManage ? '<button class="btn sm" id="mstands" style="width:auto;margin:0;border-radius:99px">+ Add game</button>' : '';
       mb = mb.replace(/<button class="btn" id="glance">[^<]*<\/button>/, '');   // Dec 19 (Nick): at a glance lives here now
       if (gl) {   // every game with its fill, leads, stands, lock and rename right here
         var fl = state.glFlash; state.glFlash = '';
         el.innerHTML = mb + glanceHtml(gl, fl);
-        on('#mstands', 'click', function () { adminManage(); }); on('#hstats', 'click', function () { toolStats(0); }); on('#htop', 'click', function () { toolTop(0, 'hours'); });
+        on('#mstands', 'click', function () { adminManage(); });
         glanceWire(gl);
         if (fl) { var cd = el.closest('.card') || el; setTimeout(function () { cd.scrollIntoView({ block: 'start' }); }, 50); }
         return;
@@ -2436,9 +2440,7 @@
       on('.hgm', 'click', function () { adminManage(this.getAttribute('data-src').replace(/^hub:\s*/i, ''), this.getAttribute('data-date')); });
       on('.hgb', 'click', function () { adminBoard(this.getAttribute('data-src'), this.getAttribute('data-date')); });
       on('#mstands', 'click', function () { adminManage(); });
-      on('#glance', 'click', function () { toolGlance(); });
-      on('#hstats', 'click', function () { toolStats(0); });
-      on('#htop', 'click', function () { toolTop(0, 'hours'); });
+
     }).catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); el.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
   }
   // ---------- Dec 2 (59): a renamed (moved) stand. One group text to the crew from the admin's own phone (Nick: group text, not one by one).
