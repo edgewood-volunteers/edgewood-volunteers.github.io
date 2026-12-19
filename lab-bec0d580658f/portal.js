@@ -2175,18 +2175,19 @@
       : 'Each stand gets a short code (like 1W or SE) and its positions. Start from layout fills in a saved set of positions.';
   }
   function msNew() {
-    MS.orig = null; MS.from = ''; msQ('#msstands').innerHTML = ''; msQ('#msmsg').textContent = '';
+    MS.orig = null; MS.from = ''; MS.numbered = !!MS.data.idsOn; msQ('#msstands').innerHTML = ''; msQ('#msmsg').textContent = '';
     msQ('#msev').value = ''; msQ('#msdt').value = ''; msQ('#msop').value = '10:30'; msQ('#mscl').value = '16:00'; msQ('#mstbd').checked = false;
     msQ('#msoa').checked = false; msQ('#msgl').value = ''; msQ('#msgl').disabled = true; msQ('#mslk').value = String(MS.data.lockDefault); msQ('#msst').value = 'Auto'; msQ('#msnt').value = ''; msQ('#mstk').checked = false; msQ('#mspk').value = ''; msPickup(''); msMapOpts(''); 
     msFillGames(); msStand('', null, '', true); msTbd(); msMode(); adminUrl({ ms: '1' });
   }
   function msLoad(g) {
     MS.from = ''; MS.orig = { event: g.event, date: g.date, codes: g.stands.map(function (s) { return s.code; }), label: g.label };
+    MS.numbered = !!MS.data.idsOn || g.stands.some(function (s) { return !!s.id; });
     msQ('#msstands').innerHTML = ''; msQ('#msmsg').textContent = '';
     msQ('#msev').value = g.event; msQ('#msdt').value = g.date; msQ('#msop').value = g.opens; msQ('#mscl').value = g.closes; msQ('#mstbd').checked = !!g.tbd;
     msQ('#msoa').checked = !!g.goesLive; msQ('#msgl').value = g.goesLive || ''; msQ('#msgl').disabled = !g.goesLive;
     msQ('#mslk').value = String(g.lockHours === '' || g.lockHours == null ? MS.data.lockDefault : g.lockHours); msQ('#msst').value = g.status || 'Auto'; msQ('#msnt').value = g.notes || ''; msQ('#mstk').checked = !!g.ticket; msQ('#mspk').value = g.parking || ''; msPickup(g.pickup || ''); msMapOpts(g.pmap || '');
-    g.stands.forEach(function (s) { msStand(s.code, s.positions, (g.standNotes || {})[s.code] || '', true); });
+    g.stands.forEach(function (s) { msStand(s.code, s.positions, (g.standNotes || {})[s.code] || '', true, s.id); });
     var i = MS.data.games.indexOf(g); msFillGames(i >= 0 ? i : null);
     msTbd(); msMode(); msSum(); adminUrl({ ms: '1', ev: g.event, d: g.date });
   }
@@ -2262,7 +2263,7 @@
     var T = MS.data.tpl || {};
     return '<option value="">Start from layout…</option>' + Object.keys(T).map(function (k) { return '<option value="' + esc(k) + '">' + esc(T[k].name) + '</option>'; }).join('');
   }
-  function msStand(code, rows, note, quiet) {
+  function msStand(code, rows, note, quiet, id) {
     var s = document.createElement('div'); s.className = 'msst';
     s.innerHTML = '<div class="hd"><input class="code" maxlength="6" placeholder="1W" aria-label="Stand code"><select class="tpl">' + msTplOpts() + '</select>' +
       '<button class="msx sx" title="Remove this stand (deleted when you save)">✕</button></div><div class="list"></div>' +
@@ -2272,6 +2273,8 @@
       '<div class="mssv"><input class="svn" placeholder="Layout name" maxlength="40"><button class="btn sm svg">Save</button><button class="msx svx">✕</button></div>';
     msQ('#msstands').appendChild(s);
     var list = s.querySelector('.list'), c = s.querySelector('.code');
+    if (id) { s.setAttribute('data-id', id); c.maxLength = 24; c.placeholder = 'Stand name'; }   // Dec 19: a numbered stand: type a new name = rename it (everyone keeps their spot)
+    else if (MS.numbered) { c.maxLength = 24; c.placeholder = 'Name, like 5E'; }
     c.value = code || ''; c.oninput = msSum; s.querySelector('.snote').value = note || '';
     s.querySelector('.tpl').onchange = function () {
       var k = this.value; if (!k) return; var op = msMin(msQ('#msop').value), tb = msQ('#mstbd').checked;
@@ -2323,6 +2326,7 @@
     pm.onchange = function () { if (n.value !== 'Stand Lead') { n.value = pm.checked ? 'Permit' : 'Non-permit'; sync(); msSum(); } };
     ts.value = r.start || msQ('#msop').value || ''; te.value = r.end || msQ('#mscl').value || '';
     if (r.diff) p.querySelector('.tm').classList.add('on');
+    if (r.orig) { p.setAttribute('data-orig', r.orig); p.setAttribute('data-otype', ty); }   // Dec 19: an existing position keeps its name while its type stays
     df.onchange = function () { p.querySelector('.tm').classList.toggle('on', df.checked); if (df.checked && !ts.value) { ts.value = msQ('#msop').value; te.value = msQ('#mscl').value; } };
     n.onchange = function () { if (n.value !== 'Stand Lead') pm.checked = n.value === 'Permit'; sync(); msSum(); }; q.oninput = msSum;
     p.querySelector('.px').onclick = function () { p.remove(); msSum(); };
@@ -2332,7 +2336,7 @@
     return msAll('.mspos', list).map(function (p) {
       var d = p.querySelector('.df').checked, ty = p.querySelector('.n').value;
       return { name: ty, count: Number(p.querySelector('.q').value) || 0, permit: ty === 'Permit' || (ty === 'Stand Lead' && p.querySelector('.pm').checked), lead: ty === 'Stand Lead',
-        diff: d, start: d ? p.querySelector('.ts').value : '', end: d ? p.querySelector('.te').value : '' };
+        diff: d, start: d ? p.querySelector('.ts').value : '', end: d ? p.querySelector('.te').value : '', orig: p.getAttribute('data-otype') === ty ? p.getAttribute('data-orig') || '' : '' };
     });
   }
   /** Dec 16 (78): ticket pickup: standard (Settings) or this game's own. own = the game's own text ('' = standard). */
@@ -2356,8 +2360,8 @@
   function msCollect() {
     var st = [], notes = {};
     msAll('.msst').forEach(function (s) {
-      var code = s.querySelector('.code').value.trim().toUpperCase(), sn = s.querySelector('.snote').value.trim();
-      st.push({ code: code, positions: msRows(s.querySelector('.list')) }); if (code && sn) notes[code] = sn;
+      var id = s.getAttribute('data-id') || '', raw = s.querySelector('.code').value.trim(), code = id || MS.numbered ? raw.replace(/\s+/g, ' ') : raw.toUpperCase(), sn = s.querySelector('.snote').value.trim();
+      st.push({ code: code, id: id, positions: msRows(s.querySelector('.list')) }); if (code && sn) notes[code] = sn;
     });
     var v = function (id) { return msQ(id).value.trim(); }, o = MS.orig;
     return { event: v('#msev'), date: v('#msdt'), opens: v('#msop'), closes: v('#mscl'), tbd: msQ('#mstbd').checked, openAt: msQ('#msoa').checked, goesLive: msQ('#msoa').checked ? v('#msgl') : '',
