@@ -86,13 +86,13 @@
   if (drop.length) { drop.forEach(function (k) { u.searchParams.delete(k); }); history.replaceState(history.state, '', u.pathname + (u.search === '?' ? '' : u.search) + u.hash); }
 } catch (e) {} })();
 </script>
-<script src="config.js?v=bq-1797714534"></script>
+<script src="config.js"></script>
 <script>
 // Dec 17, 2026: maintenance switch. maint.js (this folder only, never cached) sets window.HUB_MAINT; the sandbox folder has none.
 // Turn on/off with tools/maintenance.sh. ?maint=skip lets an admin in on this tab while it's on.
 document.write('<script src="maint.js?t=' + Date.now() + '"><\/script>');
 // Dec 17 (79): stand numbers -> names on every page (text only; keys untouched)
-document.write('<script src="' + (window.HUB_ASSETS || '') + 'stand-labels.js?v=bq-1797714534"><\/script>');
+document.write('<script src="' + (window.HUB_ASSETS || '') + 'stand-labels.js?v=f1f48f0-1797718716"><\/script>');
 </script>
 </head>
 <body>
@@ -142,13 +142,13 @@ document.write('<script src="' + (window.HUB_ASSETS || '') + 'stand-labels.js?v=
   if (!q || q === '?' || v0 === 'home' || v0 === 'leave' || v0 === 'admin' || v0 === 'directory') {   // the portal and the leave page are built here, not by the Hub
     var hub = document.getElementById('hub'); hub.className = 'wrap portal'; hub.innerHTML = '';
     if (window.HUB_ENV && window.HUB_ENV !== 'LIVE') { hub.style.paddingTop = '22px'; var bar = document.createElement('div'); bar.className = 'env'; bar.textContent = window.HUB_ENV + ' – test copy, not live data'; document.body.appendChild(bar); }
-    var sc = document.createElement('script'); sc.src = (window.HUB_ASSETS || '') + 'portal.js?v=bq-1797716027'; document.body.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = (window.HUB_ASSETS || '') + 'portal.js?v=f1f48f0-1797718716'; document.body.appendChild(sc);
     return;
   }
   if (v0 === 'release') {   // sign the minor release online (Levy Exhibit G): student + parent, built here like the Levy packet
     var hub3 = document.getElementById('hub'); hub3.className = 'wrap portal'; hub3.innerHTML = '<div class="card center"><div class="spin"></div><p class="muted">Loading…</p></div>';
     if (window.HUB_ENV && window.HUB_ENV !== 'LIVE') { hub3.style.paddingTop = '22px'; var bar3 = document.createElement('div'); bar3.className = 'env'; bar3.textContent = window.HUB_ENV + ' – test copy, not live data'; document.body.appendChild(bar3); }
-    var A3 = window.HUB_ASSETS || '', srcs3 = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A3 + 'release-fill.js?v=ad8a7d2-1797664342', A3 + 'release.js?v=ad8a7d2-1797664342'];
+    var A3 = window.HUB_ASSETS || '', srcs3 = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A3 + 'release-fill.js?v=f1f48f0-1797718716', A3 + 'release.js?v=f1f48f0-1797718716'];
     (function next() { var s = srcs3.shift(); if (!s) return; var e = document.createElement('script'); e.src = s; e.onload = next;
       e.onerror = function () { hub3.innerHTML = '<div class="card"><p class="err">This page could not load right now. Please try again in a minute.</p></div>'; }; document.body.appendChild(e); })();
     return;
@@ -156,7 +156,7 @@ document.write('<script src="' + (window.HUB_ASSETS || '') + 'stand-labels.js?v=
   if (v0 === 'levy') {   // sign the Levy packet online: built here (pdf-lib stamps Levy's PDF in the browser)
     var hub2 = document.getElementById('hub'); hub2.className = 'wrap portal'; hub2.innerHTML = '<div class="card center"><div class="spin"></div><p class="muted">Loading…</p></div>';
     if (window.HUB_ENV && window.HUB_ENV !== 'LIVE') { hub2.style.paddingTop = '22px'; var bar2 = document.createElement('div'); bar2.className = 'env'; bar2.textContent = window.HUB_ENV + ' – test copy, not live data'; document.body.appendChild(bar2); }
-    var A = window.HUB_ASSETS || '', srcs = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A + 'levy-fill.js?v=ad8a7d2-1797664342', A + 'levy.js?v=ad8a7d2-1797664342'];
+    var A = window.HUB_ASSETS || '', srcs = ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', A + 'levy-fill.js?v=f1f48f0-1797718716', A + 'levy.js?v=f1f48f0-1797718716'];
     (function next() { var s = srcs.shift(); if (!s) return; var e = document.createElement('script'); e.src = s; e.onload = next;
       e.onerror = function () { hub2.innerHTML = '<div class="card"><p class="err">This page could not load right now. Please try again in a minute.</p></div>'; }; document.body.appendChild(e); })();
     return;
