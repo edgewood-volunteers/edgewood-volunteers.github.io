@@ -2560,7 +2560,7 @@
         o += '<div class="hrow" style="display:block;padding:10px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>' + esc(g.day) + ' · ' + esc(g.name) + '</b> ' + stTag(g) + '</span>' +
           '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (can ? '<button class="btn sm glk" data-i="' + i + '" data-st="' + (g.state === 'locked' ? 'Open' : 'Locked') + '">' + (g.state === 'locked' ? 'Unlock' : 'Lock') + '</button>' +
           (g.status !== 'Auto' ? '<button class="btn sm glk" data-i="' + i + '" data-st="Auto" title="Follow the game\'s open and lock times again">Back to auto</button>' : '') : '') +
-          (can && state.canManage !== false ? '<button class="btn sm gle" data-i="' + i + '">Manage</button>' : '') + (adminLevel() >= 2 ? '<button class="btn sm glb" data-i="' + i + '">Stand board</button>' : '') + '<button class="btn sm glr" data-i="' + i + '">Roster</button></span></div>' +
+          (can && state.canManage !== false ? '<button class="btn sm gle" data-i="' + i + '">Manage</button>' : '') + '<button class="btn sm glr" data-i="' + i + '">Roster</button></span></div>' +
           '<div style="margin-top:6px">' + pill('Stand leads', g.cats.chair) + pill('Permit', g.cats.permit) + pill('Non-permit', g.cats.non) + pill('Total', { f: g.f, q: g.q }) + '</div>' +
           (g.cats.chair.q && g.leads ? '<div class="small"><b>Stand lead' + (g.cats.chair.q > 1 ? 's' : '') + ':</b> ' + (g.leads.length ? g.leads.map(function (l) { return esc(l.name) + (g.stands.length > 1 ? ' (' + esc(l.code) + ')' : ''); }).join(' · ') : '<span style="color:#b91c1c">none yet</span>') + '</div>' : '') +
           '<div class="small muted">' + g.stands.map(function (st) { return esc(st.code) + ' ' + st.f + '/' + st.q; }).join(' · ') + (g.canceled ? ' · ' + g.canceled + ' stand(s) canceled' : '') +
@@ -2791,7 +2791,7 @@
         (x.custom ? '<span class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</span>' : '') + spotSel(st, x, edit) + rosterReq(x, edit) + '</span>' +
         '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' +
         (x.phone ? '<a class="btn sm" href="' + telLink(x.phone) + '">Call</a><a class="btn sm" href="' + telLink(x.phone, 'sms') + '">Text</a>' : '') +
-        (edit ? op('move', 'Move', x) + op('hand', 'Hand off', x) + (p.start ? op('time', 'Time', x) : '') + op('remove', 'Remove', x) : '') + '</span></div>';
+        (edit ? op('move', 'Move', x) + '<button class="btn sm rswap" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Swap</button>' + op('hand', 'Hand off', x) + (p.start ? op('time', 'Time', x) : '') + op('remove', 'Remove', x) : '') + '</span></div>';
     });
     if (p.people.length < p.q && !st.canceled) {
       o += '<div style="border:2px dashed #F5B700;border-radius:12px;padding:12px 14px;margin:10px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">' +
@@ -3139,6 +3139,69 @@
       bSms(Object.keys(ph).slice(0, groupMax()), body);
     });
   }
+  var ROSTER_SWAP = null;
+  /** Dec 19 (Nick): the roster is the one screen for a game: rename, remove and add stands, and swap two people, right here. */
+  function rosterStandTools(r, src, date) {
+    var back = function (msg) { homeC(true); adminRoster(src, date, msg); };
+    var fail = function (e, el) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); if (el) { el.className = 'err'; el.textContent = e.message; } };
+    on('.rsren', 'click', function () {
+      var code = this.getAttribute('data-code'), box = document.getElementById('rsbox-' + code), numbered = /^S\d{4,5}$/i.test(code);
+      if (box.innerHTML) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div style="display:flex;gap:6px;margin:6px 0"><input class="rsn" maxlength="' + (numbered ? 24 : 6) + '" value="' + esc(window.hubStandName ? window.hubStandName(code) : code) + '" style="flex:1;font-size:16px;margin:0"><button class="btn sm primary rsgo" style="width:auto">Save name</button></div>' +
+        '<p class="small muted rsm" style="margin:0">Only the name changes. Everyone keeps their spot and gets a short email; a text-the-crew button shows up after.</p>';
+      var inp = box.querySelector('.rsn'); inp.focus(); inp.select();
+      box.querySelector('.rsgo').onclick = function () {
+        var b = this, v = inp.value.trim(); if (!numbered) v = v.toUpperCase();
+        b.disabled = true; b.textContent = 'Saving…';
+        call('adminStandRename', adminReq({ src: src, date: date, from: code, to: v })).then(function (x) { back('Renamed to ' + v + '.'); })
+          .catch(function (e) { b.disabled = false; b.textContent = 'Save name'; fail(e, box.querySelector('.rsm')); });
+      };
+    });
+    on('.rsrem', 'click', function () {
+      var code = this.getAttribute('data-code'), box = document.getElementById('rsbox-' + code), nm = window.hubStandName ? window.hubStandName(code) : code, n = 0;
+      r.stands.forEach(function (st) { if (st.code === code) st.positions.forEach(function (p) { n += p.people.length; }); });
+      if (box.innerHTML) { box.innerHTML = ''; return; }
+      // Dec 19 (Nick): remove always leaves an undo. The stand stays in the list, marked removed, with "Undo: put it back".
+      box.innerHTML = '<div style="border:1px solid #fecaca;background:#fef2f2;color:#1f2937;border-radius:10px;padding:8px;margin:6px 0">' +
+        '<b>Remove ' + esc(nm) + '?</b> ' + (n ? n + ' ' + (n === 1 ? 'person is' : 'people are') + ' still on it. To keep them working, Move or Swap them first. Otherwise their spots are canceled (no strike, they get the usual email).' : 'Nobody is on it.') +
+        ' It stays in this list as removed, and <b>Undo</b> puts it back' + (n ? ' with its people' : '') + '.' +
+        '<div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm rscx" style="width:auto;color:#b91c1c">Remove ' + esc(nm) + (n ? ' and cancel ' + n + ' spot' + (n === 1 ? '' : 's') : '') + '</button></div>' +
+        '<p class="small rsm" style="margin:4px 0 0"></p></div>';
+      var go = function (b, cancel, label) {
+        twoTap(b, label, function () {
+          b.disabled = true; b.textContent = 'Removing…';
+          call('adminBoardRemove', adminReq({ src: src, date: date, code: code, cancel: cancel, reason: 'Stand removed' })).then(function (x) { back(nm + ' removed. It stays in the list: tap Undo to put it back.'); }).catch(function (e) { b.disabled = false; fail(e, box.querySelector('.rsm')); });
+        });
+      };
+      var c = box.querySelector('.rscx');
+      c.onclick = function () { go(c, true, 'Tap again to remove ' + nm); };
+    });
+    on('.rsundo', 'click', function () {
+      var b = this, code = b.getAttribute('data-code');
+      b.disabled = true; b.textContent = 'Putting it back…';
+      call('adminBoardRemove', adminReq({ src: src, date: date, code: code, restore: true })).then(function (x) { back(x.text); })
+        .catch(function (e) { b.disabled = false; b.textContent = 'Undo: put it back'; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); var bx = document.getElementById('rsbox-' + code); if (bx) { bx.className = 'rsbox err'; bx.textContent = e.message; } });
+    });
+    on('#raddgo', 'click', function () {
+      var b = this, n = document.getElementById('raddn').value.trim(), m = document.getElementById('raddmsg');
+      if (!n) return fail(new Error('Give the stand a name.'), m);
+      if (!r.stands.some(function (st) { return /^S\d{4,5}$/i.test(st.code); })) n = n.toUpperCase();
+      b.disabled = true; b.textContent = 'Adding…';
+      call('adminBoardAdd', adminReq({ src: src, date: date, name: n, lead: +document.getElementById('raddl').value, permit: +document.getElementById('raddp').value, non: +document.getElementById('raddnp').value }))
+        .then(function (x) { back(x.text + ' Use Move on anyone to put them there.'); }).catch(function (e) { b.disabled = false; b.textContent = 'Add stand'; fail(e, m); });
+    });
+    on('#rswx', 'click', function () { ROSTER_SWAP = null; adminRoster(src, date); });
+    on('.rswap', 'click', function () {
+      var key = this.getAttribute('data-key'), name = this.getAttribute('data-name');
+      if (!ROSTER_SWAP || ROSTER_SWAP.src !== src || ROSTER_SWAP.date !== date || ROSTER_SWAP.key === key) {
+        ROSTER_SWAP = ROSTER_SWAP && ROSTER_SWAP.key === key ? null : { key: key, name: name, src: src, date: date };
+        var y = window.scrollY; adminRoster(src, date); setTimeout(function () { window.scrollTo(0, y); }, 60); return;
+      }
+      var a = ROSTER_SWAP, b = this; b.disabled = true; b.textContent = 'Swapping…';
+      call('adminHubDo', adminReq({ op: 'swap', key: a.key, key2: key })).then(function (x) { ROSTER_SWAP = null; back(x.text + ' Each gets a short email.'); })
+        .catch(function (e) { b.disabled = false; b.textContent = 'Swap'; fail(e, document.getElementById('rswmsg')); var m = document.getElementById('rswmsg'); if (m) m.scrollIntoView({ block: 'center' }); });
+    });
+  }
   function adminRoster(src, date, flash) {
     adminUrl({ hub: src, d: date });
     state.page = 'Portal admin roster'; spinner('Loading roster…');
@@ -3153,10 +3216,18 @@
         (canAnn ? '<textarea class="anntxt" data-code="" maxlength="1000" rows="3" placeholder="Blank = none. Shows at the top of everyone\'s next shift, on the board, in sign-up emails and the calendar." style="width:100%;box-sizing:border-box;margin-top:6px">' + esc(r.announce || '') + '</textarea><button class="btn sm annsave" data-code="">Save announcement</button>'
           : '<div class="small" style="white-space:pre-wrap">' + esc(r.announce) + '</div>') + '</div>';
       o += reachCard(rc, r);
+      if (adminLevel() >= 3) o += '<div class="card"><b>Add a stand</b><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:end"><input id="raddn" maxlength="24" placeholder="Name, like 5E or North Grill" style="flex:1;min-width:160px;font-size:16px;margin:0">' +
+        '<label class="small">Lead<select id="raddl"><option>1</option><option>0</option></select></label><label class="small">Permit<input id="raddp" type="number" min="0" max="20" value="2" style="width:4em"></label>' +
+        '<label class="small">Non-permit<input id="raddnp" type="number" min="0" max="20" value="3" style="width:4em"></label><button class="btn sm primary" id="raddgo" style="width:auto">Add stand</button></div>' +
+        '<p class="small muted" id="raddmsg" style="margin:4px 0 0">Opens for sign-up right away at the game\'s stand times. Then use Move on anyone to put them there.</p></div>';
+      if (ROSTER_SWAP && ROSTER_SWAP.src === src && ROSTER_SWAP.date === date) o += '<div class="card" style="border:2px solid #2563eb;background:#eff6ff;position:sticky;top:0;z-index:5"><b>Swapping ' + esc(ROSTER_SWAP.name) + '.</b> Tap <b>Swap</b> on the person to trade places with. <button class="btn sm" id="rswx" style="width:auto">Cancel</button><p class="err" id="rswmsg"></p></div>';
       r.stands.forEach(function (st) {
         var sn = rc.byStand[st.code] || [];
         o += '<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + esc(st.code) + (st.canceled ? ' <span class="err">canceled' + (st.why ? ': ' + esc(st.why) : '') + '</span>' : '') +
-          (!st.canceled && sn.length ? '<a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '">Text this stand (' + sn.length + ')</a>' : '') + '</h2>';
+          '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + (!st.canceled && sn.length ? '<a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '">Text this stand (' + sn.length + ')</a>' : '') +
+          (!st.canceled && adminLevel() >= 3 ? '<button class="btn sm rsren" data-code="' + esc(st.code) + '">Rename</button><button class="btn sm rsrem" data-code="' + esc(st.code) + '" style="color:#b91c1c">Remove</button>' : '') +
+          (st.canceled && adminLevel() >= 3 ? '<button class="btn sm primary rsundo" data-code="' + esc(st.code) + '" style="width:auto">Undo: put it back</button>' : '') + '</span></h2>' +
+          '<div class="rsbox" id="rsbox-' + esc(st.code) + '"></div>';   // Dec 19 (Nick): one screen per game: rename / remove / add stands right on the roster
         o += rosterSpots(st, adminLevel() >= 2, rc);   // Dec 10 (75)
         var sa = (r.standAnn || {})[st.code] || '';   // Dec 16 (78): the stand's announcement (the lead's, or set here)
         if (!st.canceled && (canAnn || sa)) o += '<details style="margin:6px 0"' + (sa ? ' open' : '') + '><summary class="small" style="cursor:pointer;color:#b45309;font-weight:bold">📣 Stand announcement' + (sa ? '' : ' (none)') + '</summary>' +
@@ -3179,6 +3250,7 @@
               (x.co ? '<div class="small" style="color:#b45309;font-weight:bold">CO-LEAD</div>' : '') +
               (x.custom ? '<div class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</div>' : '') + spotSel(st, x, adminLevel() >= 2) + rosterReq(x, !st.canceled && adminLevel() >= 2) + '</span>' +
               (st.canceled || adminLevel() < 2 ? '' : '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm rop" data-op="move" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Move</button>' +
+              '<button class="btn sm rswap" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (ROSTER_SWAP && ROSTER_SWAP.key === x.key ? ' style="background:#2563eb;color:#fff"' : '') + '>Swap</button>' +
               '<button class="btn sm rop" data-op="hand" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Hand off</button>' +
               (p.start ? '<button class="btn sm rop" data-op="time" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '" data-task="' + esc(p.task) + '">Time</button>' : '') +
               '<button class="btn sm rop" data-op="remove" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Remove</button></span>') + '</div>';
@@ -3197,6 +3269,7 @@
       }
       wireReach(rc, r);
       on('.rop', 'click', function () { adminAct(this.getAttribute('data-op'), this.getAttribute('data-key'), this.getAttribute('data-name'), this.getAttribute('data-task')); });
+      rosterStandTools(r, src, date);
       var rdo = function (b, body, busy) {   // Dec 2: co-lead + time requests
         b.disabled = true; var t0 = b.textContent; if (busy) b.textContent = busy;
         call('adminHubDo', adminReq(body)).then(function (x) { adminRoster(ROSTER.src, ROSTER.date, x.text); })
