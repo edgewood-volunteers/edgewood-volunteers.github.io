@@ -10,6 +10,8 @@
   // Nov 14: "Refresh now" on remembered screens: forget everything and reload (the address bar already says which screen)
   // Share the Hub (footer): registered up here because the router below returns before the rest of this file's statements run.
   document.addEventListener('click', function (e) { var a = e.target && e.target.closest && e.target.closest('.sharehub'); if (a) { e.preventDefault(); shareHub(); } });
+  // Dec 19: reload/close asks first while roster tags aren't saved or the game screen is still saving. Up here: the router returns before the rest runs.
+  window.addEventListener('beforeunload', function (e) { if (window.__hubUnsaved || bQBusy(BOARD)) { e.preventDefault(); e.returnValue = ''; } });
   if (root) root.addEventListener('click', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('memore')) { e.preventDefault(); try { window.__hubHomeC = {}; } catch (x) {} location.reload(); } });
   var PFX = ENV === 'LIVE' ? '' : 'sbx_';   // live and test sites share this address, so they keep separate saved codes and admin sign-ins
   var KEY = PFX + 'hubCodes', ACTIVE = PFX + 'hubActive';
@@ -2957,9 +2959,12 @@
       if (BOARD && (BOARD.pickSheet || BOARD.actClose)) { var sf = BOARD.pickSheet || BOARD.actClose; BOARD.pickSheet = BOARD.actClose = null; sheetDone(sf); }   // a reload closes the bar / panel's Back entry
       if (all[2]) { adminLevelSet(all[2]); state.canManage = !!all[2].manage && adminLevel() >= 3; }
       var g = all[1] && (all[1].games || []).filter(function (x) { return x.src === r.src && x.date === r.date; })[0];
-      BOARD = { r: r, g: g || null, picked: [], ren: '', rem: '', ra: {}, moved: keep };
+      var old = BOARD && BOARD.r.src === r.src && BOARD.r.date === r.date && bQBusy(BOARD) ? BOARD : null;   // Dec 19: still saving changes to this game: keep them going, drawn on top
+      if (old) { BOARD = old; old.r = r; old.g = g || old.g; old.picked = []; old.ren = ''; old.rem = ''; old.ra = {}; bQReapply(old); }
+      else BOARD = { r: r, g: g || null, picked: [], ren: '', rem: '', ra: {}, moved: keep };
       ROSTER = r;   // Hand off / Time / Remove / Add use the roster's panels
       BOARD.flash = flash || ''; bDraw(flash);
+      if (!old) bQLeftover(BOARD);
       if (state.keepY != null) { var ky = state.keepY; state.keepY = null; setTimeout(function () { window.scrollTo(0, ky); }, 0); }
     }).catch(adminFail);
   }
@@ -3359,44 +3364,95 @@
     if (job.kind === 'move') bLocalMove(B.r, job.list.map(function (k) { return k.key; }), code, task); else bLocalSwap(B.r, job.A, job.B);
     B.picked = []; B.dest = ''; B.ofArm = B.rsArm = B.olArm = null; B.ovLead = false; B.flash = '';
     var y = window.scrollY; bDraw(''); window.scrollTo(0, y);
-    (B.q = B.q || []).push(job); bQueueRun(B);
+    (B.q = B.q || []).push(job); bQSave(B); bQueueRun(B);
+  }
+  /** Dec 19 (Nick: "what happens if someone leaves the page while it is still saving?"). The waiting changes are kept on the phone
+   *  (localStorage, per game) until the Hub has them. Leaving for another Hub screen: saving carries on. Reload / close: the browser
+   *  asks first, and if they leave anyway, opening the game again offers to finish what didn't save. Each move gives the person a new
+   *  key, so the board maps old keys to new ones (a second change to the same person before the refresh still works). */
+  function bKey(B, k) { var m = B.keyMap || {}, n = 0; while (m[k] && n++ < 50) k = m[k]; return k; }
+  function bRekey(B, old, nk) {
+    if (!nk || nk === old) return;
+    (B.keyMap = B.keyMap || {})[old] = nk;
+    B.r.stands.forEach(function (st) { st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.key === old) x.key = nk; }); }); });
+  }
+  function bHas(r, key) { return r.stands.some(function (st) { return st.positions.some(function (p) { return p.people.some(function (x) { return x.key === key; }); }); }); }
+  function bQKey(src, date) { return 'hubQ|' + src + '|' + date; }
+  function bQSave(B) {
+    var pk = function (x) { return { key: x.key, name: x.name, phone: x.phone, code: x.code }; };
+    var all = (B.cur ? [B.cur] : []).concat(B.q || []).map(function (j) {
+      return { kind: j.kind, list: j.list ? j.list.slice(j.done || 0).map(pk) : null, dest: j.dest, A: j.A ? pk(j.A) : null, B: j.B ? pk(j.B) : null, overfill: j.overfill, reason: j.reason };
+    });
+    try { if (all.length) localStorage.setItem(bQKey(B.r.src, B.r.date), JSON.stringify({ at: Date.now(), map: B.keyMap || {}, jobs: all })); else localStorage.removeItem(bQKey(B.r.src, B.r.date)); } catch (e) {}
+  }
+  function bQBusy(B) { return !!(B && (B.qBusy || (B.q && B.q.length))); }
+  /** A fresh copy of the game, with the changes still waiting drawn on top. */
+  function bQReapply(B) {
+    (B.cur ? [B.cur] : []).concat(B.q || []).forEach(function (j) {
+      if (j.kind === 'move') bLocalMove(B.r, j.list.slice(j.done || 0).map(function (k) { return bKey(B, k.key); }), j.dest.split('\u0001')[0], j.dest.split('\u0001')[1]);
+      else bLocalSwap(B.r, { key: bKey(B, j.A.key) }, { key: bKey(B, j.B.key) });
+    });
+  }
+  /** Opening a game: changes left over from a page that was closed mid-save. A key still on the game = that change never reached the Hub. */
+  function bQLeftover(B) {
+    var k = bQKey(B.r.src, B.r.date), d = null;
+    try { d = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
+    if (!d) return;
+    if (!d.jobs || Date.now() - (d.at || 0) > 2 * 86400000) { try { localStorage.removeItem(k); } catch (e) {} return; }
+    var m = d.map || {}, fix = function (key) { var n = 0; while (m[key] && n++ < 50) key = m[key]; return key; };
+    var jobs = d.jobs.map(function (j) {
+      if (j.kind === 'move') { j.list = (j.list || []).filter(function (x) { x.key = fix(x.key); return bHas(B.r, x.key); }); return j.list.length ? j : null; }
+      j.A.key = fix(j.A.key); j.B.key = fix(j.B.key); return bHas(B.r, j.A.key) && bHas(B.r, j.B.key) ? j : null;
+    }).filter(Boolean);
+    if (!jobs.length) { try { localStorage.removeItem(k); } catch (e) {} return; }
+    var n = jobs.reduce(function (a, j) { return a + (j.kind === 'move' ? j.list.length : 1); }, 0);
+    var t = bToast('<div>' + n + ' change' + (n === 1 ? '' : 's') + ' you made here didn\'t finish saving before the page closed.</div><div style="display:flex;gap:6px;margin-top:6px;justify-content:flex-end"><button class="btn sm" id="btgo" style="width:auto;margin:0;background:#fbbf24;color:#0b2545;border-color:#fbbf24">Save them now</button><button class="btn sm" id="btx" style="width:auto;margin:0">Drop them</button></div>', 'err');
+    t.querySelector('#btx').onclick = function () { try { localStorage.removeItem(k); } catch (e) {} bToast(''); };
+    t.querySelector('#btgo').onclick = function () { bToast(''); if (BOARD !== B) return; jobs.forEach(function (j) { bQueue(j); }); };
   }
   function bQueueRun(B) {
     if (B.qBusy) return;
     var job = B.q.shift();
-    if (!job) { bToast('✓ Saved. Emails wait until you tap <b>Done moving, send emails</b>.', 'ok'); B.flash = ''; bRefreshBg(B); return; }
-    B.qBusy = true; bToast('Saving… <span style="opacity:.8">(' + (B.q.length + 1) + ' change' + (B.q.length ? 's' : '') + ')</span>');
-    var r = B.r, keys = job.kind === 'move' ? job.list.slice(job.done || 0) : null;
+    if (!job) { B.cur = null; bQSave(B); bToast('✓ Saved. Emails wait until you tap <b>Done moving, send emails</b>.', 'ok'); B.flash = ''; if (BOARD === B) bRefreshBg(B); return; }
+    B.qBusy = true; B.cur = job; bToast('Saving… <span style="opacity:.8">(' + (B.q.length + 1) + ' change' + (B.q.length ? 's' : '') + ')</span>');
+    var r = B.r;
     var fail = function (e, rest) {
-      B.qBusy = false; B.q = [];   // later changes were drawn on top of this one: start again from the Hub's real state
+      B.qBusy = false; B.q = []; B.cur = null; bQSave(B);   // later changes were drawn on top of this one: start again from the Hub's real state
       if (/expired|sign in with google/i.test(e.message)) return adminFail(e);
+      if (BOARD !== B || state.page !== 'Portal admin stand board' || !document.getElementById('bback')) {   // they've gone to another screen: say so, and offer the game
+        var t0 = bToast('<div>Not saved: ' + esc(e.message) + '</div><div style="display:flex;gap:6px;margin-top:6px;justify-content:flex-end"><button class="btn sm" id="btgo" style="width:auto;margin:0;background:#fbbf24;color:#0b2545;border-color:#fbbf24">Open the game</button><button class="btn sm" id="btx" style="width:auto;margin:0">OK</button></div>', 'err');
+        t0.querySelector('#btx').onclick = function () { bToast(''); };
+        t0.querySelector('#btgo').onclick = function () { bToast(''); adminBoard(B.r.src, B.r.date); };
+        return;
+      }
       var m = e.message, btn = '', inp = '';
       if (/anyway and overfill it\?$/.test(m)) btn = 'Yes, overfill';
       else if (/Type a reason to add them anyway/.test(m)) { btn = job.kind === 'swap' ? 'Swap with reason' : 'Move with reason'; inp = '<input id="btr" maxlength="200" placeholder="Reason (it is logged)" style="margin:6px 0 0;font-size:16px;color:#111">'; }
-      else if (job.kind === 'move' && r.stands.some(function (st) { return st.positions.some(function (p) { return p.lead && p.task === job.task; }); }) && !job.ovLead) btn = 'Make lead anyway';
-      else if (job.kind === 'swap' && !job.ovLead && /lead/i.test(m)) btn = 'Swap anyway (lead rule)';
       var t = bToast('<div>' + esc(m) + '</div>' + inp + '<div style="display:flex;gap:6px;margin-top:6px;justify-content:flex-end">' + (btn ? '<button class="btn sm" id="btgo" style="width:auto;margin:0;background:#fbbf24;color:#0b2545;border-color:#fbbf24">' + esc(btn) + '</button>' : '') + '<button class="btn sm" id="btx" style="width:auto;margin:0">OK</button></div>', 'err');
       bReload(B.flash);   // show what really happened
       t.querySelector('#btx').onclick = function () { bToast(''); };
       var go = t.querySelector('#btgo'); if (go) go.onclick = function () {
-        var j = Object.assign({}, job); if (rest) j.list = rest;
+        var j = Object.assign({}, job, { done: 0 }); if (rest) j.list = rest;
         if (btn === 'Yes, overfill') j.overfill = true; else if (inp) { var rv = (t.querySelector('#btr').value || '').trim(); if (rv.length < 5) { t.querySelector('#btr').focus(); return; } j.reason = rv; } else j.ovLead = true;
         bToast(''); bQueue(j);
       };
     };
     if (job.kind === 'swap') {
-      call('adminHubDo', adminReq({ op: 'swap', key: job.A.key, key2: job.B.key, hold: true, reason: job.reason, ovLead: job.ovLead })).then(function () {
+      call('adminHubDo', adminReq({ op: 'swap', key: bKey(B, job.A.key), key2: bKey(B, job.B.key), hold: true, reason: job.reason, ovLead: true })).then(function (res) {
+        var a0 = bKey(B, job.A.key), b0 = bKey(B, job.B.key); bRekey(B, a0, res && res.key); bRekey(B, b0, res && res.key2);
         B.moved.push({ name: job.A.name, phone: job.A.phone, to: bName(job.B.code) }); B.moved.push({ name: job.B.name, phone: job.B.phone, to: bName(job.A.code) }); B.textedMoved = false;
-        B.qBusy = false; bQueueRun(B);
+        B.qBusy = false; B.cur = null; bQSave(B); bQueueRun(B);
       }).catch(function (e) { fail(e); });
       return;
     }
-    var i = 0, next = function () {
-      if (i >= keys.length) { B.textedMoved = false; B.qBusy = false; return bQueueRun(B); }
-      var k = keys[i];
-      call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: job.task, overfill: job.overfill, hold: true, reason: job.reason, ovLead: job.ovLead })).then(function () {
-        B.moved.push({ name: k.name, phone: k.phone, to: bName(job.code) }); i++; next();
-      }).catch(function (e) { fail(e, keys.slice(i)); });
+    var next = function () {
+      var i = job.done || 0;
+      if (i >= job.list.length) { B.textedMoved = false; B.qBusy = false; B.cur = null; bQSave(B); return bQueueRun(B); }
+      var k = job.list[i], k0 = bKey(B, k.key);
+      call('adminHubDo', adminReq({ op: 'move', key: k0, src: r.src, date: r.date, task: job.task, overfill: job.overfill, hold: true, reason: job.reason, ovLead: true })).then(function (res) {
+        bRekey(B, k0, res && res.key);
+        B.moved.push({ name: k.name, phone: k.phone, to: bName(job.code) }); job.done = i + 1; bQSave(B); next();
+      }).catch(function (e) { fail(e, job.list.slice(i)); });
     };
     next();
   }
@@ -3432,7 +3488,7 @@
         BOARD.reason = ''; BOARD.ovLead = false; return bReload('Moved ' + (prior + done.length) + ' to ' + bName(code) + '. Emails wait until you tap Done moving, send emails.', function (r) { bLocalMove(r, done.map(function (k) { return k.key; }), code, task); });
       }
       var k = list[i];
-      call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: task, overfill: !!overfill, hold: true, reason: BOARD.reason || '', ovLead: !!BOARD.ovLead })).then(function () { done.push(k); i++; next(); })
+      call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: task, overfill: !!overfill, hold: true, reason: BOARD.reason || '', ovLead: true })).then(function () { done.push(k); i++; next(); })
         .catch(function (e) {
           if (/Type a reason to add them anyway/.test(e.message)) {   // paperwork not complete: a Manager / Full admin can still move them with a reason
             btn.disabled = false; btn.textContent = 'Move with reason';
@@ -3447,14 +3503,6 @@
             var w = document.getElementById('bwarn'); if (w) w.textContent = e.message;
             done.forEach(function (d) { BOARD.moved.push({ name: d.name, phone: d.phone, to: bName(code) }); });
             BOARD.ofArm = { list: list.slice(i), dest: dest, prior: prior + done.length };   // the Move button now means "Yes, overfill"
-            return;
-          }
-          var toLead = r.stands.some(function (st) { return st.positions.some(function (p) { return p.lead && p.task === task; }); });
-          if (toLead && !BOARD.ovLead && !/expired|sign in with google/i.test(e.message)) {   // Dec 19 (Nick): Permit -> Stand Lead. The lead rules refused; an admin can override (logged), like the list's checkbox
-            btn.disabled = false; btn.textContent = 'Make lead anyway';
-            var w3 = document.getElementById('bwarn'); if (w3) w3.textContent = e.message + ' Tap Make lead anyway to put them in as the lead (logged).';
-            done.forEach(function (d) { BOARD.moved.push({ name: d.name, phone: d.phone, to: bName(code) }); });
-            BOARD.olArm = { list: list.slice(i), dest: dest, prior: prior + done.length, overfill: !!overfill };
             return;
           }
           BOARD.ovLead = false;
@@ -3651,7 +3699,6 @@
   /** Dec 19 (Nick): moves and swaps on the roster are tagged in place (no reload). Preview lists them; Save does them all,
    *  then sends one email per person (held like the Stand board's). */
   var ROSTER_STAGE = true, STAGED = [];
-  window.addEventListener('beforeunload', function (e) { if (window.__hubUnsaved) { e.preventDefault(); e.returnValue = ''; } });   // Dec 19 (QA): reload/close with tagged changes asks first
   function stPos(key) { var o = null; (ROSTER.stands || []).forEach(function (st) { st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.key === key) o = { st: st, p: p, x: x }; }); }); }); return o; }
   function stLabel(task) { var c = standOf(task); return (window.hubStandName ? window.hubStandName(c) : c) + ' · ' + String(task).replace(/^\([^)]*\)\s*/, ''); }
   function rosterStage(it) {
@@ -4036,8 +4083,7 @@
     if (needPerson) html += '<input id="aq" placeholder="Search name, email or phone"><div id="ares"></div><div id="apick" class="small"></div>' + (multi ? '<p class="small muted" style="margin:2px 0">Search and tap each person; add as many as you need, then Add.</p>' : '');
     if (needSpot) html += '<select id="aspot" style="width:100%;padding:8px;margin:6px 0"><option value="">Loading positions…</option></select>';
     if (op === 'add' || op === 'hand') html += '<select id="acr" style="width:100%;padding:8px;margin:6px 0"><option value="">Credit: their student on file</option><option value="General fund">Credit: General fund</option></select>';
-    if (overrides) html += '<label class="small" style="display:flex;align-items:center;gap:6px;margin:6px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin:0;flex:none" id="aovl"> Override lead rule (logged)</label>' +
-      '<input id="arsn" placeholder="Paperwork reason (only if their paperwork is missing; logged)" style="display:none">';
+    if (overrides) html += '<input id="arsn" placeholder="Paperwork reason (only if their paperwork is missing; logged)" style="display:none">';
     if (op === 'remove') html += '<label class="small" style="display:flex;align-items:center;gap:6px;margin:6px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin:0;flex:none" id="alate"> Count as a late drop (otherwise excused)</label>';
     html += '<input id="anote" placeholder="Note (optional, goes in the log' + (op === 'remove' ? ' and their email' : '') + ')">' +
       '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary sm" id="ago">' + esc({ remove: 'Remove', move: 'Move', hand: 'Hand off', add: 'Add' }[op]) + '</button><button class="btn sm" id="ano">Cancel</button></div>' +
@@ -4104,7 +4150,7 @@
           box.innerHTML = ''; rosterPanelDone(); return;
         } }
       if ($('acr')) body.credit = $('acr').value;
-      if ($('aovl')) body.ovLead = $('aovl').checked;
+      body.ovLead = true;   // Dec 19 (Nick): admins skip the lead rule (the Hub logs it)
       if ($('arsn')) body.reason = $('arsn').value;
       if ($('alate')) body.late = $('alate').checked;
       b.disabled = true; b.textContent = 'Saving…'; $('amsg').textContent = '';
