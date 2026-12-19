@@ -2829,7 +2829,8 @@
    *  No comma box: the stand's Split button opens a list of names (+ Add another, ✕ to drop one). */
   function rosterSpots(st, edit, rc) {
     var sp = st.spots || [];
-    if (st.canceled || !sp.length) return '<div class="spedit" id="sped-' + esc(st.code) + '"></div>';
+    var su = state.splitUndo && state.splitUndo.code === st.code && !sp.length && edit ? '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7"><span class="small">' + esc(window.hubStandName ? window.hubStandName(st.code) : st.code) + ' was split into ' + esc(state.splitUndo.spots.join(', ')) + '.</span> <button class="btn sm spundo" data-code="' + esc(st.code) + '" style="width:auto">Undo: split it again</button></div>' : '';
+    if (st.canceled || !sp.length) return su + '<div class="spedit" id="sped-' + esc(st.code) + '"></div>';
     var cnt = {}, none = 0;
     st.positions.forEach(function (q) { q.people.forEach(function (y) { if (y.spot) cnt[y.spot] = (cnt[y.spot] || 0) + 1; else none++; }); });
     var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; var ldr = []; st.positions.forEach(function (q) { var ql = q.lead || /stand lead|chair/i.test(q.task || ''); q.people.forEach(function (y) { if ((ql || y.co) && y.spot === t) ldr.push((y.name || '').split(' ')[0]); }); }); var nd = (st.need || {})[t], ndt = nd ? ['L', 'P', 'N'].filter(function (y) { return nd[y]; }).map(function (y) { return nd[y] + ' ' + { L: 'lead', P: 'Permit', N: 'Non-permit' }[y]; }).join(', ') : ''; return esc(t) + ' <b>' + (cnt[t] || 0) + (ndt ? ' of ' + ['L', 'P', 'N'].reduce(function (a, y) { return a + (nd[y] || 0); }, 0) : '') + '</b>' + (ndt ? ' <span class="small muted">(needs ' + esc(ndt) + ')</span>' : '') + (ldr.length ? ' <span class="small">(lead ' + esc(ldr.join(', ')) + ')</span>' : '') + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') +
@@ -2845,24 +2846,31 @@
     var nm = window.hubStandName ? window.hubStandName(st.code) : st.code, names = (st.spots || []).slice(), need = names.map(function (t) { return Object.assign({}, (st.need || {})[t] || {}); });
     if (names.length < 2) { if (!names.length) { names = [nm]; need = [{}]; } names.push(''); need.push({}); }
     var cnt = function (i, y, label) { return '<label class="small" style="display:inline-flex;align-items:center;gap:3px;margin-right:8px">' + label + ' <input class="spc" data-i="' + i + '" data-y="' + y + '" type="number" min="0" max="99" inputmode="numeric" value="' + (need[i][y] || '') + '" placeholder="0" style="width:3.2em;margin:0;padding:2px 4px;font-size:16px"></label>'; };
+    var unsplit = function (b) {
+      if (!(st.spots || []).length) { box.innerHTML = ''; return; }
+      var picks = []; st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.spot) picks.push({ key: x.key, spot: x.spot }); }); });
+      state.splitUndo = { code: st.code, spots: st.spots.slice(), need: st.need || {}, picks: picks };   // Undo puts the locations and everyone's picks back
+      save(b, [], {}, nm + ' is one stand again. Everyone\'s location was cleared. Changed your mind? Tap Undo under ' + nm + '.');
+    };
     var draw = function () {
       box.innerHTML = '<div style="border:1px solid #bae6fd;background:#f0f9ff;color:#1f2937;border-radius:10px;padding:8px 10px;margin:6px 0"><b>Split ' + esc(nm) + '</b>' +
         '<div class="small muted" style="margin:2px 0 6px">One time sheet for the whole stand. Optional: how many of each position each location needs, so Best fit and the lead place people right.</div>' +
         names.map(function (t, i) { return '<div style="border-top:1px solid #bae6fd;padding:6px 0"><div style="display:flex;gap:6px"><input class="spn" data-i="' + i + '" maxlength="40" value="' + esc(t) + '" placeholder="Location ' + (i + 1) + ' name, like ' + (i ? 'Portable 3' : 'Main counter') + '" style="flex:1;margin:0;font-size:16px">' +
           '<button class="btn sm spx" data-i="' + i + '" style="width:auto" title="Drop this location">✕</button></div>' +
           '<div style="margin-top:4px">' + cnt(i, 'L', 'Lead') + cnt(i, 'P', 'Permit') + cnt(i, 'N', 'Non-permit') + '</div></div>'; }).join('') +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm spadd" style="width:auto">+ Add</button><button class="btn sm primary spgo" style="width:auto">Save split</button><button class="btn sm spno" style="width:auto">Cancel</button></div>' +
-        '<p class="small spm" style="margin:4px 0 0">' + ((st.spots || []).length ? '✕ them all to un-split.' : 'Then pick a Location under each person, or leave that to the stand lead on game day. Need a lead at a location? Add or Move someone into Stand Lead (it lets you go over the count), then pick their location.') + '</p></div>';
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm spadd" style="width:auto">+ Add</button><button class="btn sm primary spgo" style="width:auto">Save split</button>' + ((st.spots || []).length ? '<button class="btn sm spun" style="width:auto;color:#b91c1c">Remove split</button>' : '') + '<button class="btn sm spno" style="width:auto">Cancel</button></div>' +
+        '<p class="small spm" style="margin:4px 0 0">' + ((st.spots || []).length ? 'Remove split makes it one stand again (you can Undo).' : 'Then pick a Location under each person, or leave that to the stand lead on game day. Need a lead at a location? Add or Move someone into Stand Lead (it lets you go over the count), then pick their location.') + '</p></div>';
       var grab = function () { Array.prototype.forEach.call(box.querySelectorAll('.spn'), function (x) { names[+x.getAttribute('data-i')] = x.value; });
         Array.prototype.forEach.call(box.querySelectorAll('.spc'), function (x) { need[+x.getAttribute('data-i')][x.getAttribute('data-y')] = Math.max(0, parseInt(x.value, 10) || 0); }); };
       Array.prototype.forEach.call(box.querySelectorAll('.spx'), function (x) { x.onclick = function () { grab(); var i = +x.getAttribute('data-i'); names.splice(i, 1); need.splice(i, 1); draw(); }; });
       box.querySelector('.spadd').onclick = function () { grab(); names.push(''); need.push({}); draw(); var all = box.querySelectorAll('.spn'); all[all.length - 1].focus(); };
       box.querySelector('.spno').onclick = function () { box.innerHTML = ''; };
+      var un = box.querySelector('.spun'); if (un) un.onclick = function () { twoTap(un, 'Tap again to remove the split', function () { unsplit(un); }); };
       box.querySelector('.spgo').onclick = function () {
         grab(); var list = [], nd = {};
         names.forEach(function (t, i) { t = t.replace(/,/g, ' ').trim(); if (!t) return; list.push(t); nd[t] = need[i]; });
-        if (list.length === 1) { var m = box.querySelector('.spm'); m.className = 'small err spm'; m.textContent = 'A split needs at least two locations (or drop them all to un-split).'; return; }
-        save(this, list, nd, list.length ? 'Split saved. Next: under each person in ' + nm + ', pick their Location.' : nm + ' is one stand again.');
+        if (list.length < 2) return unsplit(this);   // Dec 19 (Nick): one location left = not split any more
+        save(this, list, nd, 'Split saved. Next: under each person in ' + nm + ', pick their Location (or tap Best fit, or leave it to the lead).');
       };
     };
     draw();
@@ -3402,6 +3410,16 @@
         call('adminHubDo', adminReq({ op: 'spot', key: sel.getAttribute('data-key'), spot: v })).then(function () {
           sel.disabled = false; sel.setAttribute('data-was', v); tag.style.color = '#16a34a'; tag.textContent = '✓ Saved'; homeC(true);
         }).catch(function (e) { sel.disabled = false; sel.value = was; tag.style.color = '#b91c1c'; tag.textContent = e.message; if (/expired|sign in with google/i.test(e.message)) adminFail(e); });
+      });
+      on('.spundo', 'click', function () {
+        var b = this, u = state.splitUndo; if (!u) return; b.disabled = true; b.textContent = 'Putting it back…';
+        call('adminHubDo', adminReq({ op: 'spots', src: ROSTER.src, date: ROSTER.date, code: u.code, spots: u.spots, need: u.need })).then(function () {
+          var i = 0, next = function () {
+            if (i >= u.picks.length) { state.splitUndo = null; state.keepY = window.scrollY; homeC(true); return adminRoster(ROSTER.src, ROSTER.date, 'Split is back, with everyone\'s location.'); }
+            call('adminHubDo', adminReq({ op: 'spot', key: u.picks[i].key, spot: u.picks[i].spot })).then(function () { i++; next(); }).catch(function () { i++; next(); });   // someone who left the stand since: skip them
+          };
+          next();
+        }).catch(function (e) { b.disabled = false; b.textContent = 'Undo: split it again'; if (/expired|sign in with google/i.test(e.message)) adminFail(e); else b.insertAdjacentHTML('afterend', '<p class="err small">' + esc(e.message) + '</p>'); });
       });
       on('.spbest', 'click', function () {
         var b = this, c = b.getAttribute('data-code'), st = r.stands.filter(function (x) { return x.code === c; })[0]; if (!st) return;
