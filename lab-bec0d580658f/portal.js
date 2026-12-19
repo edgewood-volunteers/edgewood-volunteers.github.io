@@ -375,12 +375,12 @@
   /** Dec 17 (Nick): Back / swipe back closes any popup instead of leaving the page. sheetOpen(close) when a popup opens
    *  (one history entry, shared if a popup replaces another); close(true) runs on Back; a close by its own button calls sheetDone(close). */
   function sheetOpen(close) { try { if (window.__hubSheet) window.__hubSheet = null; else history.pushState({ hubSheet: 1 }, '', location.href); window.__hubSheet = close; } catch (e) {} }
-  function sheetDone(close) { if (window.__hubSheet !== close) return; window.__hubSheet = null; window.__hubSkipPop = true; try { history.back(); } catch (e) { window.__hubSkipPop = false; } }
+  function sheetDone(close) { if (window.__hubSheet !== close) return; window.__hubSheet = null; window.__hubSkipPop = true; window.__hubSkipY = window.scrollY; try { history.back(); } catch (e) { window.__hubSkipPop = false; } }
   function backTrap() { try { if (!window.__hubTrap && root.querySelector(backSel())) { history.pushState({ hubTrap: 1 }, '', location.href); window.__hubTrap = true; } } catch (e) {} }
   window.addEventListener('popstate', function () {
     // Dec 17 (Nick): an open bottom sheet (Parking / Event info / ticket pickup) closes on Back instead of leaving the page.
     if (window.__hubSheet) { var f = window.__hubSheet; window.__hubSheet = null; f(true); return; }
-    if (window.__hubSkipPop) { window.__hubSkipPop = false; return; }   // our own history.back() after Done
+    if (window.__hubSkipPop) { window.__hubSkipPop = false; var ky = window.__hubSkipY; if (ky != null) { window.__hubSkipY = null; var keep = function () { if (Math.abs(window.scrollY - ky) > 2) window.scrollTo(0, ky); }; keep(); setTimeout(keep, 0); requestAnimationFrame(keep); } return; }   // our own history.back() after Done; Dec 19: the browser must not jump the page to the top
     if (!window.__hubTrap) return;
     window.__hubTrap = false;
     var b = root.querySelector(backSel());
@@ -2958,7 +2958,7 @@
       var g = all[1] && (all[1].games || []).filter(function (x) { return x.src === r.src && x.date === r.date; })[0];
       BOARD = { r: r, g: g || null, picked: [], ren: '', rem: '', ra: {}, moved: keep };
       ROSTER = r;   // Hand off / Time / Remove / Add use the roster's panels
-      bDraw(flash);
+      BOARD.flash = flash || ''; bDraw(flash);
       if (state.keepY != null) { var ky = state.keepY; state.keepY = null; setTimeout(function () { window.scrollTo(0, ky); }, 0); }
     }).catch(adminFail);
   }
@@ -2967,7 +2967,7 @@
     // Dec 19 (Nick): green check = ATC permit on file for game day; a green ring = has a permit but is in a non-permit spot; picked = gold ring
     var ring = on ? 'box-shadow:0 0 0 3px #fbbf24;' : x.atc && !p.permit && !p.lead ? 'box-shadow:inset 0 0 0 2px #16a34a;' : '';
     return '<button class="bpk" data-key="' + esc(x.key) + '" style="border:0;border-radius:99px;padding:6px 11px;margin:3px;font:inherit;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;' + ring +
-      (on ? 'background:#0b2545;color:#fff' : 'background:#dbeafe;color:#1e3a8a') + '"' + (x.atc ? ' title="ATC permit on file"' : '') + '>' + esc(x.name) + (p.lead && x.co ? ' (co-lead)' : '') +
+      (on ? 'background:#0a2240;color:#fff' : 'background:#dbeafe;color:#1e3a8a') + '"' + (x.atc ? ' title="ATC permit on file"' : '') + '>' + esc(x.name) + (p.lead && x.co ? ' (co-lead)' : '') +
       (x.atc ? ' <span aria-label="permit on file" style="display:inline-block;width:17px;height:17px;line-height:17px;text-align:center;border-radius:50%;background:#16a34a;color:#fff;font-size:11px;font-weight:bold;vertical-align:1px">✓</span>' : '') +
       (x.req ? ' <span title="Asked for a different time" style="color:' + (on ? '#fcd34d' : '#b45309') + '">⏰</span>' : '') + (x.custom ? ' <span title="Custom time ' + esc(x.custom) + '" style="opacity:.8">*</span>' : '') + '</button>';
   }
@@ -3099,7 +3099,7 @@
       var P0 = BOARD.picked, t = P0[0].t, one = P0.every(function (k) { return k.task === P0[0].task; }), tg = bTargets(t, '', one ? P0[0].task : ''), types = {};
       P0.forEach(function (k) { types[bTy(k.t)] = 1; });
       var canSwap = P0.length === 2 && P0[0].task !== P0[1].task;
-      o += '<div id="bbar" style="position:fixed;left:0;right:0;bottom:0;z-index:60;background:#0b2545;color:#fff;padding:10px 12px calc(14px + env(safe-area-inset-bottom))"><div style="max-width:760px;margin:0 auto">' +
+      o += '<div id="bbar" style="position:fixed;left:0;right:0;bottom:0;z-index:60;background:#0a2240;color:#fff;border-top:1px solid #334155;padding:10px 12px calc(14px + env(safe-area-inset-bottom))"><div style="max-width:760px;margin:0 auto">' +
         (P0.length === 1 ? bPerson(P0[0]) : '<b>' + P0.length + ' picked: ' + esc(P0.map(function (k) { return k.name; }).join(', ')) + ' (' + esc(Object.keys(types).join(', ')) + ')</b>') +
         (canSwap ? '<button class="btn" id="bswap" style="width:100%;margin:8px 0 0;background:#fff;color:#0b2545;font-weight:bold">⇄ Swap ' + esc(String(P0[0].name).split(' ')[0]) + ' and ' + esc(String(P0[1].name).split(' ')[0]) + '</button>' : '') +
         '<div style="display:flex;gap:6px;margin-top:8px"><select id="bdest" style="flex:1 1 auto;width:auto;min-width:0;font-size:16px;margin:0"><option value="">Move to…</option>' +
@@ -3119,7 +3119,7 @@
     if (BOARD.picked.length && !BOARD.pickSheet && !BOARD.actClose) {
       BOARD.pickSheet = function () { if (!BOARD) return; BOARD.pickSheet = null; var y = window.scrollY; BOARD.picked = []; BOARD.dest = ''; BOARD.ofArm = null; BOARD.rsArm = null; BOARD.reason = ''; bDraw(); window.scrollTo(0, y); };
       sheetOpen(BOARD.pickSheet);
-    } else if (!BOARD.picked.length && BOARD.pickSheet) { var f = BOARD.pickSheet; BOARD.pickSheet = null; sheetDone(f); }
+    } else if (!BOARD.picked.length && BOARD.pickSheet) { var f = BOARD.pickSheet; BOARD.pickSheet = null; setTimeout(function () { sheetDone(f); }, 0); }   // after the caller puts the scroll back
   }
   /** Dec 19 (Nick): one name picked = that person's card in the bottom bar: call / text, Hand off, Time, Remove, a time request.
    *  Move to… and Swap stay below it. Two or more picked = the move bar as before. */
@@ -3318,7 +3318,36 @@
   /** Spots for a stand made for the picked people: the usual 1 / 2 / 3, grown to fit everyone picked. */
   function bNewSize(list) { var c = { L: 0, P: 0, N: 0 }; list.forEach(function (k) { c[k.t]++; }); return { L: 1, P: Math.max(c.P, 2), N: Math.max(c.N, 3) }; }
   function bErr(e, id) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); var m = document.getElementById(id || 'bmsg'); if (m) { m.className = 'err'; m.textContent = e.message; } else alert(e.message); }
-  function bReload(msg) { homeC(true); adminBoard(BOARD.r.src, BOARD.r.date, msg); }
+  /** Dec 19 (Nick): no full reload after each change. The board redraws at once (with the change applied here when we know it),
+   *  stays where you were, and quietly fetches the fresh game in the background. */
+  function bReload(msg, local) {
+    homeC(true); var B = BOARD; if (!B) return;
+    B.picked = []; B.dest = ''; B.ofArm = null; B.rsArm = null; B.reason = ''; B.flash = msg || '';
+    if (local) try { local(B.r); } catch (e) {}
+    var y = window.scrollY; bDraw(B.flash); window.scrollTo(0, y);
+    var seq = B.seq = (B.seq || 0) + 1, m = document.getElementById('bmsg'); if (m) { m.className = 'small muted'; m.textContent = 'Updating…'; }
+    call('adminHubRoster', adminReq({ src: B.r.src, date: B.r.date })).then(function (r2) {
+      if (BOARD !== B || B.seq !== seq || state.page !== 'Portal admin stand board') return;
+      B.r = r2; ROSTER = r2;
+      if (B.picked.length || B.actClose || B.ren || B.rem || DRAG) { var m2 = document.getElementById('bmsg'); if (m2 && m2.textContent === 'Updating…') m2.textContent = ''; return; }   // busy: the next redraw uses it
+      var y2 = window.scrollY; bDraw(B.flash); window.scrollTo(0, y2);
+    }).catch(function (e) { if (BOARD === B) bErr(e); });
+  }
+  /** Moves people in the board's copy of the game (so the redraw shows it before the Hub answers). */
+  function bLocalMove(r, keys, code, task) {
+    var dst = null, moved = [];
+    r.stands.forEach(function (st) { st.positions.forEach(function (p) { if (st.code === code && p.task === task) dst = p; }); });
+    if (!dst) return;
+    r.stands.forEach(function (st) { st.positions.forEach(function (p) { p.people = p.people.filter(function (x) { if (keys.indexOf(x.key) >= 0 && p !== dst) { moved.push(x); return false; } return true; }); }); });
+    moved.forEach(function (x) { x.co = false; dst.people.push(x); if (!(r.held || []).some(function (h) { return h.name === x.name; })) (r.held = r.held || []).push({ name: x.name, kind: 'move' }); });
+  }
+  function bLocalSwap(r, A, B) {
+    var pa = null, pb = null, xa = null, xb = null;
+    r.stands.forEach(function (st) { st.positions.forEach(function (p) { p.people.forEach(function (x, i) { if (x.key === A.key) { pa = p; xa = i; } if (x.key === B.key) { pb = p; xb = i; } }); }); });
+    if (!pa || !pb) return;
+    var a = pa.people[xa], b = pb.people[xb]; pa.people[xa] = b; pb.people[xb] = a;
+    [a, b].forEach(function (x) { if (!(r.held || []).some(function (h) { return h.name === x.name; })) (r.held = r.held || []).push({ name: x.name, kind: 'move' }); });
+  }
   function bSms(nums, body, btn) {
     body = window.hubStandName ? window.hubStandName(body) : body;
     if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) { location.href = smsHref(nums, body); return; }
@@ -3333,7 +3362,7 @@
       if (i >= list.length) {
         done.forEach(function (k) { BOARD.moved.push({ name: k.name, phone: k.phone, to: bName(code) }); });
         BOARD.textedMoved = false;
-        BOARD.reason = ''; return bReload('Moved ' + (prior + done.length) + ' to ' + bName(code) + '. Emails wait until you tap Done moving, send emails.');
+        BOARD.reason = ''; return bReload('Moved ' + (prior + done.length) + ' to ' + bName(code) + '. Emails wait until you tap Done moving, send emails.', function (r) { bLocalMove(r, done.map(function (k) { return k.key; }), code, task); });
       }
       var k = list[i];
       call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: task, overfill: !!overfill, hold: true, reason: BOARD.reason || '' })).then(function () { done.push(k); i++; next(); })
@@ -3367,13 +3396,13 @@
     on('#bsign', 'change', function () {   // Dec 19 (Nick): Auto (default) / Lock now / Unlock now
       var sl = this, st = sl.value; sl.disabled = true;
       call('adminGameLock', adminReq({ src: r.src, date: r.date, status: st })).then(function (x) {
-        homeC(true); bReload('Sign-up is now ' + ({ open: 'open', locked: 'closed', notyet: 'not open yet' }[x.state] || x.state) + (st === 'Auto' ? ' (following its times).' : ' (set by hand; pick Auto to follow its times again).'));
+        homeC(true); bReload('Sign-up is now ' + ({ open: 'open', locked: 'closed', notyet: 'not open yet' }[x.state] || x.state) + (st === 'Auto' ? ' (following its times).' : ' (set by hand; pick Auto to follow its times again).'), function (rr) { rr.state = x.state; if (BOARD.g) BOARD.g.status = st; });
       }).catch(function (e) { sl.disabled = false; bErr(e); });
     });
     wireReach(BOARD.rc, r);
     on('.bannsave', 'click', function () {
       var b = this, c = b.getAttribute('data-code'), t = document.querySelector('.anntxt[data-code="' + c + '"]'); b.disabled = true; b.textContent = 'Saving…';
-      call('adminHubDo', adminReq({ op: 'announce', src: r.src, date: r.date, code: c, text: t ? t.value : '' })).then(function (x) { state.keepY = window.scrollY; bReload(x.text); })
+      call('adminHubDo', adminReq({ op: 'announce', src: r.src, date: r.date, code: c, text: t ? t.value : '' })).then(function (x) { bReload(x.text); })
         .catch(function (e) { b.disabled = false; b.textContent = 'Save announcement'; bErr(e); });
     });
     on('.bact', 'click', function () {
@@ -3384,7 +3413,7 @@
       var b = this, yes = b.getAttribute('data-a') === '1', k = BOARD.picked[0]; if (!k) return;
       if (!yes && b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap again to decline'; b.style.background = '#b91c1c'; b.style.color = '#fff'; return; }
       b.disabled = true; b.textContent = yes ? 'Approving…' : 'Declining…';
-      call('adminHubDo', adminReq({ op: 'treq', key: k.key, approve: yes })).then(function (x) { state.keepY = window.scrollY; bReload(x.text); })
+      call('adminHubDo', adminReq({ op: 'treq', key: k.key, approve: yes })).then(function (x) { bReload(x.text); })
         .catch(function (e) { b.disabled = false; b.textContent = yes ? 'Approve' : 'Decline'; bErr(e); });
     });
     on('.bopen', 'click', function () {   // ＋ Open: add someone to that spot
@@ -3410,7 +3439,7 @@
       b.disabled = true; b.textContent = 'Swapping…';
       call('adminHubDo', adminReq({ op: 'swap', key: A.key, key2: B.key, hold: true, reason: rv })).then(function (x) {
         BOARD.moved.push({ name: A.name, phone: A.phone, to: bName(B.code) }); BOARD.moved.push({ name: B.name, phone: B.phone, to: bName(A.code) });
-        BOARD.picked = []; BOARD.textedMoved = false; bReload(x.text + ' Emails wait until you tap Done moving, send emails.');
+        BOARD.picked = []; BOARD.textedMoved = false; bReload(x.text + ' Emails wait until you tap Done moving, send emails.', function (r) { bLocalSwap(r, A, B); });
       }).catch(function (e) {
         b.disabled = false; b.textContent = '⇄ Swap them';
         if (/Type a reason to add them anyway/.test(e.message) && ri) { ri.style.display = 'block'; ri.focus(); b.textContent = '⇄ Swap with reason'; }
@@ -3908,7 +3937,9 @@
   /** Dec 19 (Nick): after a Hand off / Time / Remove / Add, go back to the screen it was done from (the game's pills or its list). */
   function gameDone(msg) {
     state.keepY = window.scrollY; homeC(true);
-    if (state.page === 'Portal admin stand board' && BOARD && BOARD.r.src === ROSTER.src && BOARD.r.date === ROSTER.date) { BOARD.act = null; return adminBoard(ROSTER.src, ROSTER.date, msg); }
+    if (state.page === 'Portal admin stand board' && BOARD && BOARD.r.src === ROSTER.src && BOARD.r.date === ROSTER.date) {   // Dec 19: redraw in place, no full reload
+      state.keepY = null; var f = BOARD.actClose; BOARD.act = null; BOARD.actClose = null; if (f) sheetDone(f); return bReload(msg);
+    }
     adminRoster(ROSTER.src, ROSTER.date, msg);
   }
   /** The action panel at the top of the roster. */
