@@ -2103,8 +2103,8 @@
       MS = { data: r, orig: null }; msCss();
       var lockO = (r.lockOpts || []).map(function (h) { return '<option value="' + h + '">' + (h ? h + ' hours before start' : 'No lock') + '</option>'; }).join('');
       h(adminBar() + '<div class="card"><div class="row"><button class="btn sm" id="msback">← Back</button><b>Manage stands</b><span></span></div>' +
-        '<p class="small muted">Create a Hub game and its stands, or open one to change it. Every save is logged with your name.</p>' +
-        '<select id="msgames"></select><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="msnew" style="width:auto">+ New game</button>' +
+        '<p class="small muted">To change a game, use its Manage button on the admin home. Every save is logged with your name.</p>' +
+        '<select id="msgames" style="display:none"></select><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="msnew" style="width:auto">+ New game</button>' +
         '<select id="msgt" style="flex:1;min-width:180px;margin:0"></select><button class="btn sm" id="mscopy" style="display:none;width:auto">Copy this game</button></div>' +
         '<p id="msmode" style="font-weight:700;color:#0b2545;margin:12px 0 0"></p><p class="ok" id="msflash" style="font-weight:700"></p></div>' +
         '<div class="card"><h2>The game</h2><label class="mslab">Event name<input id="msev" maxlength="60" placeholder="IU Football vs Purdue"></label>' +
