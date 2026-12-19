@@ -11,7 +11,7 @@
   // Share the Hub (footer): registered up here because the router below returns before the rest of this file's statements run.
   document.addEventListener('click', function (e) { var a = e.target && e.target.closest && e.target.closest('.sharehub'); if (a) { e.preventDefault(); shareHub(); } });
   // Dec 19: reload/close asks first while roster tags aren't saved or the game screen is still saving. Up here: the router returns before the rest runs.
-  window.addEventListener('beforeunload', function (e) { if (window.__hubUnsaved || bQBusy(BOARD)) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (window.__hubUnsaved || bQBusy(BOARD) || (LEADP && (LEADP.busy || LEADP.q.length))) { e.preventDefault(); e.returnValue = ''; } });
   if (root) root.addEventListener('click', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('memore')) { e.preventDefault(); try { window.__hubHomeC = {}; } catch (x) {} location.reload(); } });
   var PFX = ENV === 'LIVE' ? '' : 'sbx_';   // live and test sites share this address, so they keep separate saved codes and admin sign-ins
   var KEY = PFX + 'hubCodes', ACTIVE = PFX + 'hubActive';
@@ -1217,13 +1217,10 @@
         // (Levy: "2 people to the portable"). No location = at the stand itself, so leaving it blank is fine.
         var locs = r.locs || [];
         o += '<div style="border:1px solid #7dd3fc;background:#f0f9ff;border-radius:10px;padding:8px 10px;margin:8px 0"><label class="small" style="font-weight:bold;color:#0369a1">📍 LOCATIONS</label>' +
-          '<p class="small" style="margin:2px 0 6px;color:#0c4a6e">' + (locs.length ? 'Tonight this stand works in: ' + locs.map(function (t) { var ld = r.crew.filter(function (c) { return (c.lead || c.colead) && c.spot === t; }).map(function (c) { return c.name; }); var nd = (r.locNeed || {})[t], ndt = nd ? ['L', 'P', 'N'].filter(function (y) { return nd[y]; }).map(function (y) { return nd[y] + ' ' + { L: 'lead', P: 'Permit', N: 'Non-permit' }[y]; }).join(', ') : ''; return '<b>' + esc(t) + '</b>' + (ndt ? ' needs ' + esc(ndt) : '') + (ld.length ? ' (lead: ' + esc(ld.join(', ')) + ')' : ''); }).join(' · ') + '. Pick a location under each person below. Blank = at the stand. A lead or co-lead with a location runs that spot.' : 'One place tonight? Nothing to do here. If you\'re asked to send people somewhere else (like a portable), add it here.') + '</p>' +
-          (locs.length && r.crew.some(function (c) { return c.key && !c.spot; }) ? '<button class="btn sm" id="locbest" style="margin-right:6px">✦ Best fit</button>' : '') +
-          '<button class="btn sm" id="locadd">＋ Add a location</button><div id="locbox" style="display:none;margin-top:6px">' +
-          '<input id="locname" maxlength="40" placeholder="Location name, like Portable 7" style="width:100%;box-sizing:border-box;margin:0 0 6px">' +
-          '<div class="small" style="font-weight:bold;margin-bottom:2px">Who goes there? (tick them, or skip and pick later)</div>' +
-          r.crew.filter(function (c) { return c.key; }).map(function (c) { return '<label class="small" style="display:block;padding:3px 0"><input type="checkbox" class="locwho" value="' + esc(c.key) + '" style="width:auto;margin:0 6px 0 0">' + esc(c.name) + (c.spot ? ' <span class="muted">(now ' + esc(c.spot) + ')</span>' : '') + '</label>'; }).join('') +
-          '<div style="display:flex;gap:6px;margin-top:6px"><button class="btn primary sm" id="locgo">Add location</button><button class="btn sm" id="loccx">Cancel</button></div></div>' +
+          '<p class="small" style="margin:2px 0 6px;color:#0c4a6e">' + (locs.length ? 'Drag a name to where they work tonight (on a phone, press and hold first), or tap a name, then tap where they go. Tap two names to swap them. Blank = at the stand. Nobody gets an email; their seat and time sheet don\'t change.' : 'One place tonight? Nothing to do here. If you\'re asked to send people somewhere else (like a portable), tap <b>Split</b>.') + '</p>' +
+          (locs.length ? leadPills(r) : '') +
+          '<div style="margin-top:6px">' + (locs.length && r.crew.some(function (c) { return c.key && !c.spot; }) ? '<button class="btn sm" id="locbest" style="margin-right:6px">✦ Best fit</button>' : '') +
+          '<button class="btn sm" id="locsplit">✂ ' + (locs.length ? 'Edit the split' : 'Split') + '</button></div><div id="locbox" style="display:none;margin-top:6px"></div>' +
           '<p class="small" id="locmsg" style="margin:4px 0 0"></p></div>';
         var reqs = r.crew.filter(function (c) { return c.req && !c.me; });
         if (reqs.length) o += '<div style="border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:8px 10px;margin:8px 0"><b>Time requests (' + reqs.length + ')</b>' + reqs.map(function (c) {
@@ -1236,7 +1233,7 @@
           (c.missing && c.missing.length && !(c.permitSpot && c.missing.every(function (m) { return /permit|alcohol/i.test(m); })) ? ' <span class="err small">missing: ' + esc(c.missing.join(', ')) + '</span>' : '') : '';
         o += '<div class="hrow"' + (r.lead && c.atc && !c.permitSpot && !c.lead ? ' style="border-left:4px solid #16a34a;padding-left:8px"' : '') + '><span><b>' + esc(c.name) + '</b>' + (c.me ? ' <span class="small muted">(you)</span>' : '') + (c.lead ? ' <span class="small muted">· lead</span>' : '') + (c.colead ? ' <span class="small" style="color:#b45309;font-weight:bold">· co-lead</span>' : '') + (r.lead && c.minor ? ' <span class="small muted">(minor)</span>' : '') + (r.lead ? atcBadge(c) : '') + tag +
           (r.lead && c.atc && !c.permitSpot && !c.lead ? '<div class="small" style="color:#16a34a;font-weight:bold">Has a permit · could work a Permit spot</div>' : '') +   // Dec 8 (Nick)
-          '<div class="small muted">' + (c.spot ? '<b style="color:#0c4a6e">' + esc(c.spot) + '</b> · ' : '') + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div>' + crLocSel(r, c) + '</span>' +
+          '<div class="small muted">' + (c.spot ? '<b style="color:#0c4a6e">' + esc(c.spot) + '</b> · ' : '') + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div></span>' +
           (r.lead && !c.me && c.phone ? '<span class="acts" style="display:flex;gap:4px;align-self:center;flex-shrink:0"><a class="btn sm" style="height:auto" href="' + telLink(c.phone) + '">Call</a><a class="btn sm" href="' + telLink(c.phone, 'sms', hiText(c.first + (c.parent ? '\'s parent' : ''), r.me, ', your stand lead for ' + r.stand + ' on ' + r.date)) + '" style="height:auto">Text</a></span>' : '') + '</div>';
       });
       // Dec 2 (Nick): open spots on the stand, so the crew can see what's left; leads can send an invite to fill one.
@@ -1324,17 +1321,7 @@
         };
         next();
       });
-      var locClose = function () { var lb = document.getElementById('locbox'), la = document.getElementById('locadd'); if (lb) lb.style.display = 'none'; if (la) la.style.display = ''; };   // Dec 19 (QA): Back closes it
-      on('#locadd', 'click', function () { this.style.display = 'none'; document.getElementById('locbox').style.display = ''; document.getElementById('locname').focus(); sheetOpen(locClose); });
-      on('#loccx', 'click', function () { locClose(); sheetDone(locClose); });
-      on('#locgo', 'click', function () {
-        var b = this, nm = document.getElementById('locname').value.trim(), m = document.getElementById('locmsg');
-        if (!nm) { m.textContent = 'Type the location name first.'; m.style.color = '#b91c1c'; return; }
-        var ks = [].slice.call(document.querySelectorAll('.locwho:checked')).map(function (x) { return x.value; });
-        b.disabled = true; b.textContent = 'Adding…';
-        call('myLocation', rq({ key: myKey, add: nm, targets: ks })).then(function (x) { sheetDone(locClose); m.innerHTML = '<span style="color:#1e7e34;font-weight:bold">' + esc(x.text) + '</span>'; setTimeout(reload, 1000); })
-          .catch(function (e) { b.disabled = false; b.textContent = 'Add location'; m.textContent = e.message; m.style.color = '#b91c1c'; });
-      });
+      leadWire(r, myKey, rq, reload, crewHtml, wireCrew);
       on('.treq', 'click', function () {
         var b = this, yes = b.getAttribute('data-a') === '1', note = '';   // declining twice-tap; they're told to talk to the lead
         if (!yes && b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap again to decline'; b.style.background = '#b91c1c'; b.style.color = '#fff'; return; }
@@ -2844,6 +2831,138 @@
     return '<div class="small" style="margin-top:2px">Location <select class="crloc" data-k="' + esc(c.key) + '" data-was="' + esc(c.spot || '') + '" style="width:auto;min-width:130px;margin:0;padding:2px 6px"><option value="">At the stand</option>' +
       opts.map(function (t) { return '<option' + (t === c.spot ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select> <span class="crlocok"></span></div>';
   }
+  /** Dec 19 (Nick: "lets allow the lead to split and drag and drop as well"). My crew for a lead / co-lead: the stand's locations as
+   *  pill groups (like the admin game screen). Drag a name, or tap a name then a place; tap two names to swap. Only the Location
+   *  changes (Shifts › Spot): no email, same seat, same time sheet. Saves in the background (myLocation picks). Split = the lead's
+   *  own list of locations with how many of each position each one needs (myLocation split). Moving to another stand stays admin-only. */
+  var LEADP = null;
+  function leadGroups(r) {
+    var g = [''].concat(r.locs || []); r.crew.forEach(function (c) { if (c.key && c.spot && g.indexOf(c.spot) < 0) g.push(c.spot); });
+    return g;
+  }
+  function leadPills(r) {
+    var pk = LEADP && LEADP.r === r ? LEADP.picked : '';
+    return leadGroups(r).map(function (g) {
+      var ppl = r.crew.filter(function (c) { return c.key && (c.spot || '') === g; }), nd = g ? (r.locNeed || {})[g] : null;
+      var ndt = nd ? ['L', 'P', 'N'].filter(function (y) { return nd[y]; }).map(function (y) { var have = ppl.filter(function (c) { return (c.lead ? 'L' : c.permitSpot ? 'P' : 'N') === y; }).length; return have + '/' + nd[y] + ' ' + { L: 'lead', P: 'Permit', N: 'Non-permit' }[y]; }).join(' · ') : '';
+      return '<div class="lgrp" data-loc="' + esc(g) + '" style="border:1px solid #7dd3fc;background:#f0f9ff;color:#0c4a6e;border-radius:10px;padding:6px 8px;margin:6px 0;cursor:' + (pk ? 'pointer' : 'default') + (pk ? ';outline:2px dashed #fbbf24;outline-offset:1px' : '') + '">' +
+        '<div class="small" style="font-weight:bold">' + esc(g || 'At the stand') + ' <span class="muted" style="font-weight:normal">(' + ppl.length + ')' + (ndt ? ' · ' + esc(ndt) : '') + '</span>' + (pk ? ' <span style="float:right;color:#b45309">Tap to move here</span>' : '') + '</div>' +
+        '<div style="display:flex;flex-wrap:wrap">' + (ppl.length ? ppl.map(function (c) {
+          var on = pk === c.key, bg = c.lead ? '#1e3a8a' : c.permitSpot ? '#b45309' : '#334155';
+          return '<button class="lpk" data-k="' + esc(c.key) + '" style="border:0;border-radius:99px;padding:6px 11px;margin:3px;font:inherit;font-size:14px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;color:#fff;background:' + (on ? '#0a2240' : bg) + ';' + (on ? 'box-shadow:0 0 0 3px #fbbf24;' : '') + '">' +
+            esc(c.name) + (c.lead ? ' ★' : c.colead ? ' ☆' : '') + (c.atc ? ' <span style="background:#16a34a;border-radius:99px;padding:0 5px">✓</span>' : '') + '</button>';
+        }).join('') : '<span class="small muted" style="padding:4px">Nobody yet</span>') + '</div></div>';
+    }).join('') + '<p class="small muted" style="margin:2px 0 0">★ lead · ☆ co-lead · blue = Stand Lead, orange = Permit, grey = Non-permit · <span style="background:#16a34a;color:#fff;border-radius:99px;padding:0 5px">✓</span> ATC permit on file</p>';
+  }
+  function leadRedraw() {
+    var L = LEADP; if (!L) return; var c = document.getElementById('crew'); if (!c) return;
+    var y = window.scrollY; c.innerHTML = L.html(L.r); L.wire(L.r, L.myKey, L.rq, L.reload); window.scrollTo(0, y);
+    var f = L.pickSheet;
+    if (L.picked && !f) { L.pickSheet = function () { L.pickSheet = null; L.picked = ''; leadRedraw(); }; sheetOpen(L.pickSheet); }
+    else if (!L.picked && f) { L.pickSheet = null; setTimeout(function () { sheetDone(f); }, 0); }
+  }
+  /** picks = [{ key, spot }]: shown at once, saved one call per change, one after another. */
+  function leadSave(picks) {
+    var L = LEADP; if (!L || !picks.length) return;
+    picks.forEach(function (p) { L.r.crew.forEach(function (c) { if (c.key === p.key) c.spot = p.spot; }); });
+    L.picked = ''; leadRedraw();
+    (L.q = L.q || []).push(picks); leadRun(L);
+  }
+  function leadRun(L) {
+    if (L.busy) return; var picks = L.q.shift();
+    if (!picks) { bToast('✓ Saved', 'ok'); return; }
+    L.busy = true; bToast('Saving…');
+    call('myLocation', L.rq({ key: L.myKey, picks: picks.map(function (p) { return { target: p.key, spot: p.spot }; }) })).then(function () { L.busy = false; leadRun(L); })
+      .catch(function (e) {
+        L.busy = false; L.q = [];
+        var t = bToast('<div>Not saved: ' + esc(e.message) + '</div><div style="text-align:right;margin-top:6px"><button class="btn sm" id="btx" style="width:auto;margin:0">OK</button></div>', 'err');
+        t.querySelector('#btx').onclick = function () { bToast(''); };
+        if (LEADP === L) L.reload();   // show what really happened
+      });
+  }
+  function leadTap(k) {
+    var L = LEADP; if (!L || Date.now() - (window.__bDragged || 0) < 400) return;
+    if (!L.picked) { L.picked = k; return leadRedraw(); }
+    if (L.picked === k) { L.picked = ''; return leadRedraw(); }
+    var a = L.r.crew.filter(function (c) { return c.key === L.picked; })[0], b = L.r.crew.filter(function (c) { return c.key === k; })[0];
+    if (!a || !b) { L.picked = ''; return leadRedraw(); }
+    if ((a.spot || '') === (b.spot || '')) { L.picked = k; return leadRedraw(); }   // same place: pick the other one instead
+    leadSave([{ key: a.key, spot: b.spot || '' }, { key: b.key, spot: a.spot || '' }]);
+  }
+  function dragLeadMode_() { return {
+    src: '.lpk',
+    can: function () { return !!(LEADP && document.querySelector('.lgrp')); },
+    list: function (el) { var k = el.getAttribute('data-k'), c = LEADP.r.crew.filter(function (x) { return x.key === k; })[0]; return c ? [c] : null; },
+    target: function (D, el) {
+      var me = D.list[0], chip = el.closest('.lpk');
+      if (chip) { var o = LEADP.r.crew.filter(function (x) { return x.key === chip.getAttribute('data-k'); })[0]; if (o && o.key !== me.key && (o.spot || '') !== (me.spot || '')) return { el: chip, swap: o, label: '⇄ Swap with ' + String(o.name).split(' ')[0] }; }
+      var z = el.closest('.lgrp'); if (!z) return null; var g = z.getAttribute('data-loc');
+      if (g === (me.spot || '')) return null;
+      return { el: z, spot: g, label: 'Move to ' + (g || 'the stand') };
+    },
+    drop: function (D, T) {
+      var me = D.list[0];
+      if (T.swap) leadSave([{ key: me.key, spot: T.swap.spot || '' }, { key: T.swap.key, spot: me.spot || '' }]);
+      else leadSave([{ key: me.key, spot: T.spot }]);
+    }
+  }; }
+  /** The lead's Split panel: one row per location (name + how many of each position), ✕ marks a row for removal (Undo until Save). */
+  function leadSplitRow(t, nd) {
+      nd = nd || {};
+      return '<div class="lsrow" data-old="' + esc(t) + '" style="border-top:1px solid #e0f2fe;padding:6px 0">' +
+        '<div style="display:flex;gap:6px;align-items:center"><input class="lsname" maxlength="40" value="' + esc(t) + '" placeholder="Location name, like Portable 7" style="flex:1;margin:0"><button class="btn sm lsx" style="width:auto;margin:0">✕</button></div>' +
+        '<div class="small lsneed" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;color:#0c4a6e">Needs: ' + ['L', 'P', 'N'].map(function (y) {
+          return '<label style="white-space:nowrap"><input type="number" min="0" max="99" inputmode="numeric" class="lsn" data-t="' + y + '" value="' + (nd[y] || '') + '" placeholder="0" style="width:52px;margin:0 4px 0 0;padding:4px">' + { L: 'Lead', P: 'Permit', N: 'Non-permit' }[y] + '</label>';
+        }).join('') + '</div></div>';
+  }
+  function leadSplitHtml(r) {
+    var row = leadSplitRow, locs = r.locs || [];
+    return '<div style="border:2px solid #7dd3fc;border-radius:10px;padding:8px 10px;background:#f0f9ff;color:#0c4a6e"><b>Split ' + esc(r.stand) + '</b>' +
+      '<p class="small" style="margin:2px 0 4px">Add each place your crew works tonight. The counts are optional: they help Best fit put the right people in each place. Anyone not placed works at the stand.</p>' +
+      '<div id="lsrows">' + (locs.length ? locs.map(function (t) { return row(t, (r.locNeed || {})[t]); }).join('') : row('', null)) + '</div>' +
+      '<button class="btn sm" id="lsadd" style="margin:6px 0">＋ Add another location</button>' +
+      '<div style="display:flex;gap:6px"><button class="btn primary sm" id="lsgo">Save</button><button class="btn sm" id="lscx">Cancel</button></div><p class="small" id="lsmsg" style="margin:4px 0 0"></p></div>';
+  }
+  function leadWire(r, myKey, rq, reload, html, wire) {
+    if (!r.lead) return;
+    var L = LEADP && LEADP.myKey === myKey ? LEADP : (LEADP = { myKey: myKey, q: [], busy: false, picked: '', pickSheet: null });   // the same object while saves run
+    if (L.r !== r) { L.picked = ''; if (L.pickSheet) { var f0 = L.pickSheet; L.pickSheet = null; setTimeout(function () { sheetDone(f0); }, 0); } }
+    L.r = r; L.rq = rq; L.reload = reload; L.html = html; L.wire = wire;
+    if ((r.locs || []).length) dragInstall();
+    on('.lpk', 'click', function (e) { e.stopPropagation(); leadTap(this.getAttribute('data-k')); });
+    on('.lgrp', 'click', function () { var L = LEADP; if (!L || !L.picked || Date.now() - (window.__bDragged || 0) < 400) return; var g = this.getAttribute('data-loc'), a = L.r.crew.filter(function (c) { return c.key === L.picked; })[0]; if (!a) return; if ((a.spot || '') === g) { L.picked = ''; return leadRedraw(); } leadSave([{ key: a.key, spot: g }]); });
+    var box = document.getElementById('locbox'), sb = document.getElementById('locsplit'); if (!box || !sb) return;
+    var close = function () { box.style.display = 'none'; box.innerHTML = ''; sb.style.display = ''; };
+    on('#locsplit', 'click', function () {
+      sb.style.display = 'none'; box.style.display = ''; box.innerHTML = leadSplitHtml(r); sheetOpen(close);
+      var rows = document.getElementById('lsrows');
+      var wireRow = function (el) {
+        el.querySelector('.lsx').onclick = function () {
+          var gone = el.getAttribute('data-gone') === '1';
+          el.setAttribute('data-gone', gone ? '' : '1'); el.style.opacity = gone ? '' : '.45'; el.querySelector('.lsname').style.textDecoration = gone ? '' : 'line-through'; this.textContent = gone ? '✕' : 'Undo';
+        };
+      };
+      [].forEach.call(rows.querySelectorAll('.lsrow'), wireRow);
+      document.getElementById('lsadd').onclick = function () { var t = document.createElement('div'); t.innerHTML = leadSplitRow('', null); var el = t.firstChild; rows.appendChild(el); wireRow(el); el.querySelector('.lsname').focus(); };
+      document.getElementById('lscx').onclick = function () { close(); sheetDone(close); };
+      document.getElementById('lsgo').onclick = function () {
+        var b = this, m = document.getElementById('lsmsg'), names = [], need = {}, ren = {}, seen = {}, bad = '';
+        [].forEach.call(rows.querySelectorAll('.lsrow'), function (el) {
+          if (el.getAttribute('data-gone') === '1') return;
+          var nm = el.querySelector('.lsname').value.replace(/\s+/g, ' ').trim(), old = el.getAttribute('data-old'); if (!nm) return;
+          if (seen[nm.toLowerCase()]) bad = 'Two locations are called "' + nm + '".'; seen[nm.toLowerCase()] = 1;
+          names.push(nm); if (old && old !== nm) ren[old] = nm;
+          var o = {}; [].forEach.call(el.querySelectorAll('.lsn'), function (x) { var v = parseInt(x.value, 10); if (v > 0) o[x.getAttribute('data-t')] = Math.min(99, v); });
+          if (Object.keys(o).length) need[nm] = o;
+        });
+        if (bad) { m.textContent = bad; m.style.color = '#b91c1c'; return; }
+        var lost = r.crew.filter(function (c) { return c.key && c.spot && !names.some(function (n) { return n.toLowerCase() === c.spot.toLowerCase(); }) && !ren[c.spot]; }).length;
+        b.disabled = true; b.textContent = 'Saving…';
+        call('myLocation', rq({ key: myKey, split: { spots: names, need: need, renames: ren } })).then(function (x) { sheetDone(close); var lm = document.getElementById('locmsg'); if (lm) lm.innerHTML = '<span style="color:#1e7e34;font-weight:bold">' + esc(x.text) + (lost ? ' ' + lost + ' back at the stand.' : '') + '</span>'; setTimeout(reload, 600); })
+          .catch(function (e) { b.disabled = false; b.textContent = 'Save'; m.textContent = e.message; m.style.color = '#b91c1c'; });
+      };
+    });
+  }
   /** Dec 10 (75) spots, shown as LOCATIONS (Dec 19, Nick): one crew working a few places under one lead and one time sheet.
    *  No comma box: the stand's Split button opens a list of names (+ Add another, ✕ to drop one). */
   function rosterSpots(st, edit, rc) {
@@ -3279,7 +3398,7 @@
   }
   function dragBegin(e, x, y, touch) {
     var t = e.target; if (!t || !t.closest) return;
-    var rost = !t.closest('.bpk') && t.closest('[data-rdrag]'), mode = t.closest('.bpk') ? dragBoardMode_() : rost ? dragRosterMode_() : null; if (!mode || !mode.can()) return;
+    var rost = !t.closest('.bpk') && t.closest('[data-rdrag]'), mode = t.closest('.lpk') ? dragLeadMode_() : t.closest('.bpk') ? dragBoardMode_() : rost ? dragRosterMode_() : null; if (!mode || !mode.can()) return;
     if (rost && t.closest('a,button,select,input,textarea,summary,label,details')) return;   // the row's own buttons and links stay taps
     var el = t.closest(mode.src), list = mode.list(el); if (!list) return;
     DRAG = { mode: mode, src: el, list: list, x0: x, y0: y, x: x, y: y, touch: touch, on: false };
