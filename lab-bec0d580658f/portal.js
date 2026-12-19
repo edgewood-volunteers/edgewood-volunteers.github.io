@@ -3275,12 +3275,13 @@
   /** Dec 19 (Nick): moves and swaps on the roster are tagged in place (no reload). Preview lists them; Save does them all,
    *  then sends one email per person (held like the Stand board's). */
   var ROSTER_STAGE = true, STAGED = [];
+  window.addEventListener('beforeunload', function (e) { if (window.__hubUnsaved) { e.preventDefault(); e.returnValue = ''; } });   // Dec 19 (QA): reload/close with tagged changes asks first
   function stPos(key) { var o = null; (ROSTER.stands || []).forEach(function (st) { st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.key === key) o = { st: st, p: p, x: x }; }); }); }); return o; }
   function stLabel(task) { var c = standOf(task); return (window.hubStandName ? window.hubStandName(c) : c) + ' · ' + String(task).replace(/^\([^)]*\)\s*/, ''); }
   function rosterStage(it) {
     var keys = [it.key, it.key2].filter(Boolean), clash = STAGED.filter(function (s) { return keys.indexOf(s.key) >= 0 || keys.indexOf(s.key2) >= 0; });
     if (it.kind === 'swap' && clash.length) { stageDraw('Someone in that swap already has a change tagged. ✕ it first.'); return; }
-    STAGED = STAGED.filter(function (s) { return clash.indexOf(s) < 0; });   // a new Move for the same person replaces the old one
+    var ks0 = { src: STAGED.src, date: STAGED.date, saved: STAGED.saved }; STAGED = STAGED.filter(function (s) { return clash.indexOf(s) < 0; }); Object.assign(STAGED, ks0);   // a new Move for the same person replaces the old one
     var f = stPos(it.key); if (it.kind === 'move' && f && f.p.task === it.task) { stageDraw(); return; }   // moved back where they are = nothing to do
     STAGED.push(it); stageDraw(); rosterPanelDone();
   }
@@ -3294,6 +3295,8 @@
   }
   function stageDraw(warn, preview) {
     Array.prototype.forEach.call(document.querySelectorAll('.stgchip'), function (c) { c.remove(); });
+    try { var sk = 'hubStage|' + STAGED.src + '|' + STAGED.date; if (STAGED.src) { if (STAGED.length) localStorage.setItem(sk, JSON.stringify(STAGED)); else localStorage.removeItem(sk); } } catch (e) {}
+    window.__hubUnsaved = STAGED.length;
     var bar = document.getElementById('rstage'); if (!bar) return;
     STAGED.forEach(function (it, i) {
       [[it.key, it.kind === 'move' ? '→ ' + stLabel(it.task) : '⇄ swap with ' + it.name2], it.key2 ? [it.key2, '⇄ swap with ' + it.name] : null].forEach(function (pr) {
@@ -3323,7 +3326,7 @@
     var $ = function (id) { return document.getElementById(id); };
     if ($('stgpv')) $('stgpv').onclick = function () { stageDraw('', !preview); };
     if ($('stgback')) $('stgback').onclick = function () { stageDraw(); };
-    if ($('stgclr')) $('stgclr').onclick = function () { var b = this; twoTap(b, 'Tap again to clear all', function () { STAGED = []; stageDraw(); }); };
+    if ($('stgclr')) $('stgclr').onclick = function () { var b = this; twoTap(b, 'Tap again to clear all', function () { STAGED.length = 0; stageDraw(); }); };
     if ($('stgsave')) $('stgsave').onclick = function () { stageSave(this); };
   }
   function stageSave(b) {
@@ -3344,7 +3347,7 @@
     };
     var next = function () {
       if (i >= STAGED.length) {
-        done = STAGED.saved || done; STAGED = [];
+        done = STAGED.saved || done; STAGED.length = 0; STAGED.saved = 0; try { localStorage.removeItem('hubStage|' + src + '|' + date); } catch (e) {} window.__hubUnsaved = 0;
         return call('adminHubDo', adminReq({ op: 'boardSend', src: src, date: date })).then(function (x) { finish(x.text); }).catch(function () { finish(''); });
       }
       var it = STAGED[i]; b.textContent = 'Saving ' + (i + 1) + ' of ' + STAGED.length + '…';
@@ -3540,8 +3543,13 @@
         adminAct(this.getAttribute('data-op'), this.getAttribute('data-key'), this.getAttribute('data-name'), this.getAttribute('data-task')); });
       rosterStandTools(r, src, date);
       if (!STAGED) STAGED = [];   // (declared further down the file than the first roster render)
-      if (STAGED.length && (STAGED.src !== src || STAGED.date !== date)) STAGED = [];   // tags belong to one game
-      STAGED.src = src; STAGED.date = date; stageDraw(); swapBanner();
+      var restored = false;
+      if (STAGED.src !== src || STAGED.date !== date) {   // tags belong to one game; Dec 19 (QA): kept on this device until saved or cleared
+        STAGED = []; try { STAGED = JSON.parse(localStorage.getItem('hubStage|' + src + '|' + date) || '[]') || []; } catch (e) { STAGED = []; }
+        STAGED = STAGED.filter(function (it) { return it.kind === 'remove' || stPos(it.key); });   // someone who left since: drop their tag
+        restored = STAGED.length > 0;
+      }
+      STAGED.src = src; STAGED.date = date; stageDraw(restored ? 'Your tagged changes from before are still here (not saved). Preview to save them, or Clear all.' : ''); swapBanner();
       var rdo = function (b, body, busy, say) {   // Dec 2: co-lead + time requests. say = the message to show instead of the server's
         b.disabled = true; var t0 = b.textContent; if (busy) b.textContent = busy;
         call('adminHubDo', adminReq(body)).then(function (x) { state.keepY = window.scrollY; adminRoster(ROSTER.src, ROSTER.date, say || x.text); })
