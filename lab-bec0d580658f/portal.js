@@ -3150,7 +3150,7 @@
   var ROSTER_SWAP = null;
   /** Dec 19 (Nick): the roster is the one screen for a game: rename, remove and add stands, and swap two people, right here. */
   function rosterStandTools(r, src, date) {
-    var back = function (msg) { homeC(true); adminRoster(src, date, msg); };
+    var back = function (msg) { homeC(true); state.keepY = window.scrollY; adminRoster(src, date, msg); };
     var fail = function (e, el) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); if (el) { el.className = 'err'; el.textContent = e.message; } };
     on('.rsren', 'click', function () {
       var code = this.getAttribute('data-code'), box = document.getElementById('rsbox-' + code), numbered = /^S\d{4,5}$/i.test(code);
@@ -3269,6 +3269,7 @@
         o += '</div>';
       });
       h(o + footer()); wireAdminBar();
+      if (state.keepY != null) { var ky = state.keepY; state.keepY = null; setTimeout(function () { window.scrollTo(0, ky); }, 0); }   // Dec 19: stay where you were after a change
       on('#rback', 'click', adminSearch);
       on('#rboard', 'click', function () { adminBoard(src, date); });   // Dec 18 (81)
       if (state.canManage) {
@@ -3280,12 +3281,19 @@
       rosterStandTools(r, src, date);
       var rdo = function (b, body, busy) {   // Dec 2: co-lead + time requests
         b.disabled = true; var t0 = b.textContent; if (busy) b.textContent = busy;
-        call('adminHubDo', adminReq(body)).then(function (x) { adminRoster(ROSTER.src, ROSTER.date, x.text); })
+        call('adminHubDo', adminReq(body)).then(function (x) { state.keepY = window.scrollY; adminRoster(ROSTER.src, ROSTER.date, x.text); })
           .catch(function (e) { b.disabled = false; if (busy) b.textContent = t0; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); alertBox(e.message); });
       };
       var alertBox = function (m) { var a = document.getElementById('act'); a.innerHTML = '<p class="err">' + esc(m) + '</p>'; a.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
       on('.annsave', 'click', function () { var c = this.getAttribute('data-code'), t = document.querySelector('.anntxt[data-code="' + c + '"]'); rdo(this, { op: 'announce', src: ROSTER.src, date: ROSTER.date, code: c, text: t ? t.value : '' }, 'Saving…'); });   // Dec 16 (78)
-      on('.spsel', 'change', function () { var v = this.value, was = this.getAttribute('data-was'); if (v === was) return; rdo(this, { op: 'spot', key: this.getAttribute('data-key'), spot: v }); });   // Dec 10 (75)
+      on('.spsel', 'change', function () {   // Dec 10 (75). Dec 19 (Nick): saves in place, no reload, so you can set a whole crew in a row
+        var sel = this, v = sel.value, was = sel.getAttribute('data-was'); if (v === was) return;
+        var tag = sel.parentNode.querySelector('.spok'); if (!tag) { tag = document.createElement('span'); tag.className = 'spok small'; tag.style.marginLeft = '6px'; sel.parentNode.appendChild(tag); }
+        sel.disabled = true; tag.style.color = '#6b7280'; tag.textContent = 'Saving…';
+        call('adminHubDo', adminReq({ op: 'spot', key: sel.getAttribute('data-key'), spot: v })).then(function () {
+          sel.disabled = false; sel.setAttribute('data-was', v); tag.style.color = '#16a34a'; tag.textContent = '✓ Saved'; homeC(true);
+        }).catch(function (e) { sel.disabled = false; sel.value = was; tag.style.color = '#b91c1c'; tag.textContent = e.message; if (/expired|sign in with google/i.test(e.message)) adminFail(e); });
+      });
       on('.spsave', 'click', function () { var c = this.getAttribute('data-code'), inp = document.querySelector('.spnames[data-code="' + c + '"]'); rdo(this, { op: 'spots', src: ROSTER.src, date: ROSTER.date, code: c, spots: inp ? inp.value : '' }, 'Saving…'); });
       on('.cosel', 'change', function () { var v = this.value, was = this.getAttribute('data-was'); if (v === was) return; rdo(this, { op: 'colead', key: v || was || this.getAttribute('data-ref'), target: v }); });
       on('.rtq', 'click', function () {
@@ -3313,7 +3321,7 @@
     $('tno').onclick = function () { box.innerHTML = ''; };
     var send = function (b, body) {
       b.disabled = true; var t0 = b.textContent; b.textContent = 'Saving…'; $('tmsg').textContent = '';
-      call('adminHubDo', adminReq(Object.assign({ op: 'time', key: key }, body))).then(function (r) { adminRoster(ROSTER.src, ROSTER.date, r.text); })
+      call('adminHubDo', adminReq(Object.assign({ op: 'time', key: key }, body))).then(function (r) { state.keepY = window.scrollY; adminRoster(ROSTER.src, ROSTER.date, r.text); })
         .catch(function (e) { b.disabled = false; b.textContent = t0; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); $('tmsg').textContent = e.message; });
     };
     $('tgo').onclick = function () { send(this, { start: $('tst').value, end: $('ten').value, reason: $('trsn').value }); };
@@ -3405,7 +3413,7 @@
         var done = [], fails = [], i = 0;
         var next = function () {
           if (i >= picks.length) {
-            if (!fails.length) return adminRoster(ROSTER.src, ROSTER.date, done.join(' '));
+            if (!fails.length) { state.keepY = window.scrollY; return adminRoster(ROSTER.src, ROSTER.date, done.join(' ')); }
             picks = fails.map(function (f) { return f.p; }); drawPicks(); homeC(true);
             b.disabled = false; b.textContent = 'Add';
             $('amsg').innerHTML = (done.length ? '<span style="color:#1e7e34">' + esc(done.join(' ')) + '</span><br>' : '') + fails.map(function (f) { return esc(f.p.label + ': ' + f.e); }).join('<br>');
@@ -3424,7 +3432,7 @@
         return next();
       }
       var send = function () {
-        call('adminHubDo', adminReq(body)).then(function (r) { adminRoster(ROSTER.src, ROSTER.date, r.text); })
+        call('adminHubDo', adminReq(body)).then(function (r) { state.keepY = window.scrollY; adminRoster(ROSTER.src, ROSTER.date, r.text); })
           .catch(function (e) {
             b.disabled = false; b.textContent = { remove: 'Remove', move: 'Move', hand: 'Hand off', add: 'Add' }[op];
             if (/expired|sign in with google/i.test(e.message)) return adminFail(e);
