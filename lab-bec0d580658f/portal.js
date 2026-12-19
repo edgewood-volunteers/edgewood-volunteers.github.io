@@ -2769,17 +2769,23 @@
     var sp = st.spots || [], cnt = {}, none = 0;
     st.positions.forEach(function (q) { q.people.forEach(function (y) { if (y.spot) cnt[y.spot] = (cnt[y.spot] || 0) + 1; else none++; }); });
     var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; return esc(t) + ' <b>' + (cnt[t] || 0) + '</b>' + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') + (sp.length && none ? ' · <span style="color:#b45309">no spot <b>' + none + '</b></span>' : '');
-    return '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7">' +
-      '<span class="small" style="color:#0369a1;font-weight:bold;letter-spacing:.06em">SPOTS</span> ' + (sp.length ? '<span class="small">' + sum + '</span>' : '<span class="small muted">None. Add spots to split this crew between places (main stand, portables).</span>') +
+    // Dec 19 (Nick): "spots" read like stands. These are LOCATIONS inside one stand (one lead, one time sheet), e.g. grab & go + portables.
+    // Collapsed when a stand has none; a separate stand is made with Add a stand instead.
+    var head = sp.length ? '<span class="small" style="color:#0369a1;font-weight:bold;letter-spacing:.06em">LOCATIONS IN THIS STAND</span> <span class="small">' + sum + '</span>' : '';
+    if (!sp.length) return '<details style="margin:-4px 0 10px"><summary class="small" style="cursor:pointer;color:#0369a1">Split this crew across locations (same lead, same time sheet)…</summary><div style="padding:6px 14px;border-left:4px solid #0284c7">' +
+      '<div class="small muted">For one crew working a few places, like the main stand plus portables. For a separate crew with its own lead, use Add a stand instead.</div>' +
+      '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><input class="spnames" data-code="' + esc(st.code) + '" value="" placeholder="Grab & Go, Portable 3, Portable 7" style="flex:1;min-width:200px;margin:0">' +
+      '<button class="btn sm spsave" data-code="' + esc(st.code) + '">Save locations</button></div><div class="small muted">Comma between locations. People see theirs on their next shift; the lead sees everyone\'s. No email goes out.</div></div></details>';
+    return '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7">' + head +
       (edit ? '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><input class="spnames" data-code="' + esc(st.code) + '" value="' + esc(sp.join(', ')) + '" placeholder="Grab & Go, Portable 3, Portable 7" style="flex:1;min-width:200px;margin:0">' +
-        '<button class="btn sm spsave" data-code="' + esc(st.code) + '">Save spots</button></div><div class="small muted">Comma between spots. People see their spot on their next shift; the lead sees everyone\'s. No email goes out.</div>' : '') + '</div>';
+        '<button class="btn sm spsave" data-code="' + esc(st.code) + '">Save locations</button></div><div class="small muted">Comma between locations. People see theirs on their next shift; the lead sees everyone\'s. No email goes out.</div>' : '') + '</div>';
   }
   function spotSel(st, x, edit) {
     var sp = st.spots || [];
     if (!sp.length && !x.spot) return '';
-    if (!edit || st.canceled) return x.spot ? '<div class="small" style="color:#0369a1;font-weight:bold">Spot: ' + esc(x.spot) + '</div>' : '';
+    if (!edit || st.canceled) return x.spot ? '<div class="small" style="color:#0369a1;font-weight:bold">Location: ' + esc(x.spot) + '</div>' : '';
     var opts = sp.slice(); if (x.spot && opts.indexOf(x.spot) < 0) opts.push(x.spot);
-    return '<div class="small" style="margin-top:2px">Spot <select class="spsel" data-key="' + esc(x.key) + '" data-was="' + esc(x.spot || '') + '" style="width:auto;min-width:140px;margin:0;padding:2px 6px"><option value="">Pick a spot…</option>' +
+    return '<div class="small" style="margin-top:2px">Location <select class="spsel" data-key="' + esc(x.key) + '" data-was="' + esc(x.spot || '') + '" style="width:auto;min-width:140px;margin:0;padding:2px 6px"><option value="">Pick a location…</option>' +
       opts.map(function (t) { return '<option' + (t === x.spot ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></div>';
   }
   function rosterChair(st, p) {
