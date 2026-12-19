@@ -1305,7 +1305,9 @@
       };
       on('.crloc', 'change', function () {
         var sel = this, ok = sel.parentNode.querySelector('.crlocok'); sel.disabled = true; ok.textContent = 'Saving…'; ok.style.color = '';
-        call('myLocation', rq({ key: myKey, target: sel.getAttribute('data-k'), spot: sel.value })).then(function () { sel.disabled = false; sel.setAttribute('data-was', sel.value); ok.textContent = '✓ Saved'; ok.style.color = '#1e7e34'; })
+        call('myLocation', rq({ key: myKey, target: sel.getAttribute('data-k'), spot: sel.value })).then(function () { sel.disabled = false; sel.setAttribute('data-was', sel.value); ok.textContent = '✓ Saved'; ok.style.color = '#1e7e34';
+          var sp = sel.closest('.hrow'), ml = sp && sp.querySelector('div.small.muted'), bb = ml && ml.querySelector('b'), v = sel.value;   // Dec 19 (QA): the line under the name follows the pick
+          if (ml) { if (bb && bb.nextSibling && bb.nextSibling.nodeType === 3) bb.nextSibling.textContent = bb.nextSibling.textContent.replace(/^ · /, ''); if (bb) bb.remove(); if (v) ml.insertAdjacentHTML('afterbegin', '<b style="color:#0c4a6e">' + esc(v) + '</b> · '); } })
           .catch(function (e) { sel.disabled = false; sel.value = sel.getAttribute('data-was'); ok.textContent = e.message; ok.style.color = '#b91c1c'; });
       });
       on('#locbest', 'click', function () {
@@ -1319,14 +1321,15 @@
         };
         next();
       });
-      on('#locadd', 'click', function () { this.style.display = 'none'; document.getElementById('locbox').style.display = ''; document.getElementById('locname').focus(); });
-      on('#loccx', 'click', function () { document.getElementById('locbox').style.display = 'none'; document.getElementById('locadd').style.display = ''; });
+      var locClose = function () { var lb = document.getElementById('locbox'), la = document.getElementById('locadd'); if (lb) lb.style.display = 'none'; if (la) la.style.display = ''; };   // Dec 19 (QA): Back closes it
+      on('#locadd', 'click', function () { this.style.display = 'none'; document.getElementById('locbox').style.display = ''; document.getElementById('locname').focus(); sheetOpen(locClose); });
+      on('#loccx', 'click', function () { locClose(); sheetDone(locClose); });
       on('#locgo', 'click', function () {
         var b = this, nm = document.getElementById('locname').value.trim(), m = document.getElementById('locmsg');
         if (!nm) { m.textContent = 'Type the location name first.'; m.style.color = '#b91c1c'; return; }
         var ks = [].slice.call(document.querySelectorAll('.locwho:checked')).map(function (x) { return x.value; });
         b.disabled = true; b.textContent = 'Adding…';
-        call('myLocation', rq({ key: myKey, add: nm, targets: ks })).then(function (x) { m.innerHTML = '<span style="color:#1e7e34;font-weight:bold">' + esc(x.text) + '</span>'; setTimeout(reload, 1000); })
+        call('myLocation', rq({ key: myKey, add: nm, targets: ks })).then(function (x) { sheetDone(locClose); m.innerHTML = '<span style="color:#1e7e34;font-weight:bold">' + esc(x.text) + '</span>'; setTimeout(reload, 1000); })
           .catch(function (e) { b.disabled = false; b.textContent = 'Add location'; m.textContent = e.message; m.style.color = '#b91c1c'; });
       });
       on('.treq', 'click', function () {
@@ -1585,7 +1588,7 @@
   function twoTap(btn, label, go) {
     if (btn.getAttribute('data-arm')) { btn.removeAttribute('data-arm'); btn.textContent = btn.getAttribute('data-was'); go(); return; }
     btn.setAttribute('data-arm', '1'); btn.setAttribute('data-was', btn.textContent); btn.textContent = label;
-    setTimeout(function () { if (btn.getAttribute('data-arm')) { btn.removeAttribute('data-arm'); btn.textContent = btn.getAttribute('data-was'); } }, 5000);
+    setTimeout(function () { if (btn.getAttribute('data-arm')) { btn.removeAttribute('data-arm'); btn.textContent = btn.getAttribute('data-was'); } }, 10000);   // Dec 19 (QA): 10 s, slow readers
   }
   /** Nov 14 (Nick): Hub tools is its own screen, opened from the "Hub tools" pill in the admin bar. */
   function adminToolsHome() {
@@ -2862,6 +2865,7 @@
         names.map(function (t, i) { return '<div style="border-top:1px solid #bae6fd;padding:6px 0"><div style="display:flex;gap:6px"><input class="spn" data-i="' + i + '" maxlength="40" value="' + esc(t) + '" placeholder="Location ' + (i + 1) + ' name, like ' + (i ? 'Portable 3' : 'Main counter') + '" style="flex:1;margin:0;font-size:16px">' +
           '<button class="btn sm spx" data-i="' + i + '" style="width:auto" title="Drop this location">✕</button></div>' +
           '<div style="margin-top:4px">' + cnt(i, 'L', 'Lead') + cnt(i, 'P', 'Permit') + cnt(i, 'N', 'Non-permit') + '</div></div>'; }).join('') +
+        '<div class="small spmath" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#fff"></div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm spadd" style="width:auto">+ Add</button><button class="btn sm primary spgo" style="width:auto">Save split</button>' + ((st.spots || []).length ? '<button class="btn sm spun" style="width:auto;color:#b91c1c">Remove split</button>' : '') + '<button class="btn sm spno" style="width:auto">Cancel</button></div>' +
         '<p class="small spm" style="margin:4px 0 0">' + ((st.spots || []).length ? 'Remove split makes it one stand again (you can Undo).' : 'Then pick a Location under each person, or leave that to the stand lead on game day. Need a lead at a location? Add or Move someone into Stand Lead (it lets you go over the count), then pick their location.') + '</p></div>';
       var grab = function () { Array.prototype.forEach.call(box.querySelectorAll('.spn'), function (x) { names[+x.getAttribute('data-i')] = x.value; });
@@ -2869,6 +2873,20 @@
       Array.prototype.forEach.call(box.querySelectorAll('.spx'), function (x) { x.onclick = function () { grab(); var i = +x.getAttribute('data-i'); names.splice(i, 1); need.splice(i, 1); draw(); }; });
       box.querySelector('.spadd').onclick = function () { grab(); names.push(''); need.push({}); draw(); var all = box.querySelectorAll('.spn'); all[all.length - 1].focus(); };
       box.querySelector('.spno').onclick = function () { box.innerHTML = ''; };
+      // Dec 19 (Nick): live math. Counts asked across the locations vs who is on the stand, per position: short or stragglers.
+      var math = function () {
+        grab(); var on = { L: 0, P: 0, N: 0 }, ask = { L: 0, P: 0, N: 0 }, any = false;
+        st.positions.forEach(function (p) { on[bType(p)] += p.people.length; });
+        need.forEach(function (n, i) { if (!String(names[i] || '').trim()) return; ['L', 'P', 'N'].forEach(function (y) { ask[y] += n[y] || 0; if (n[y]) any = true; }); });
+        var el = box.querySelector('.spmath'); if (!el) return;
+        if (!any) { el.innerHTML = '<span class="muted">On the stand now: ' + on.L + ' lead, ' + on.P + ' Permit, ' + on.N + ' Non-permit. Type counts to check the math.</span>'; return; }
+        el.innerHTML = [['L', 'Lead'], ['P', 'Permit'], ['N', 'Non-permit']].map(function (y) {
+          var a = ask[y[0]], o = on[y[0]], d = o - a;
+          return '<div>' + y[1] + ': ' + a + ' asked, ' + o + ' on the stand ' + (d === 0 ? '<b style="color:#16a34a">✓</b>' : d < 0 ? '<b style="color:#b45309">(' + (-d) + ' short)</b>' : '<b style="color:#b91c1c">(' + d + ' straggler' + (d === 1 ? '' : 's') + ', no place yet)</b>') + '</div>';
+        }).join('');
+      };
+      Array.prototype.forEach.call(box.querySelectorAll('.spc, .spn'), function (x) { x.addEventListener('input', math); });
+      math();
       var un = box.querySelector('.spun'); if (un) un.onclick = function () { twoTap(un, 'Tap again to remove the split', function () { unsplit(un); }); };
       box.querySelector('.spgo').onclick = function () {
         grab(); var list = [], nd = {};
@@ -3254,6 +3272,93 @@
     ROSTER_PANEL = function () { ROSTER_PANEL = null; ROSTER_SWAP = null; state.keepY = window.scrollY; adminRoster(src, date); };
     sheetOpen(ROSTER_PANEL);
   }
+  /** Dec 19 (Nick): moves and swaps on the roster are tagged in place (no reload). Preview lists them; Save does them all,
+   *  then sends one email per person (held like the Stand board's). */
+  var ROSTER_STAGE = true, STAGED = [];
+  function stPos(key) { var o = null; (ROSTER.stands || []).forEach(function (st) { st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.key === key) o = { st: st, p: p, x: x }; }); }); }); return o; }
+  function stLabel(task) { var c = standOf(task); return (window.hubStandName ? window.hubStandName(c) : c) + ' · ' + String(task).replace(/^\([^)]*\)\s*/, ''); }
+  function rosterStage(it) {
+    var keys = [it.key, it.key2].filter(Boolean), clash = STAGED.filter(function (s) { return keys.indexOf(s.key) >= 0 || keys.indexOf(s.key2) >= 0; });
+    if (it.kind === 'swap' && clash.length) { stageDraw('Someone in that swap already has a change tagged. ✕ it first.'); return; }
+    STAGED = STAGED.filter(function (s) { return clash.indexOf(s) < 0; });   // a new Move for the same person replaces the old one
+    var f = stPos(it.key); if (it.kind === 'move' && f && f.p.task === it.task) { stageDraw(); return; }   // moved back where they are = nothing to do
+    STAGED.push(it); stageDraw(); rosterPanelDone();
+  }
+  function swapBanner() {
+    var old = document.getElementById('rswban'); if (old) old.remove();
+    Array.prototype.forEach.call(document.querySelectorAll('.rswap'), function (b) { var on = ROSTER_SWAP && b.getAttribute('data-key') === ROSTER_SWAP.key; b.style.background = on ? '#2563eb' : ''; b.style.color = on ? '#fff' : ''; });
+    if (!ROSTER_SWAP) return;
+    var host = document.getElementById('rstage') || document.getElementById('act'); if (!host) return;
+    host.insertAdjacentHTML('beforebegin', '<div class="card" id="rswban" style="border:2px solid #2563eb;background:#eff6ff;position:sticky;top:0;z-index:6"><b>Swapping ' + esc(ROSTER_SWAP.name) + '</b> · tap <b>Swap</b> on the person to trade places with. <button class="btn sm" id="rswx2" style="width:auto">Cancel</button></div>');
+    document.getElementById('rswx2').onclick = function () { ROSTER_SWAP = null; swapBanner(); rosterPanelDone(); };
+  }
+  function stageDraw(warn, preview) {
+    Array.prototype.forEach.call(document.querySelectorAll('.stgchip'), function (c) { c.remove(); });
+    var bar = document.getElementById('rstage'); if (!bar) return;
+    STAGED.forEach(function (it, i) {
+      [[it.key, it.kind === 'move' ? '→ ' + stLabel(it.task) : '⇄ swap with ' + it.name2], it.key2 ? [it.key2, '⇄ swap with ' + it.name] : null].forEach(function (pr) {
+        if (!pr) return; var b = document.querySelector('.rop[data-key="' + pr[0] + '"], .rswap[data-key="' + pr[0] + '"]'); if (!b) return;
+        var row = b.closest('.hrow') || b.parentNode.parentNode, at = row.querySelector('span') || row;
+        at.insertAdjacentHTML('beforeend', '<div class="small stgchip" style="margin-top:3px;display:inline-flex;align-items:center;gap:6px;border:1px dashed #2563eb;background:#eff6ff;color:#1e3a8a;border-radius:10px;padding:2px 8px"><b>' + esc(pr[1]) + '</b> <span class="muted">(not saved)</span><button class="stgx" data-i="' + i + '" title="Undo this change" style="border:0;background:none;color:#b91c1c;font-weight:bold;cursor:pointer;padding:0 2px">✕</button></div>');
+      });
+    });
+    if (!STAGED.length && !warn) { bar.innerHTML = ''; bar.style.display = 'none'; return; }
+    bar.style.display = '';
+    var n = STAGED.length, o = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="flex:1">✎ ' + n + ' change' + (n === 1 ? '' : 's') + ' not saved yet</b>' +
+      (n ? '<button class="btn sm primary" id="stgpv" style="width:auto">' + (preview ? 'Hide preview' : 'Preview') + '</button><button class="btn sm" id="stgclr" style="width:auto">Clear all</button>' : '') + '</div>' +
+      (warn ? '<p class="err small" style="margin:4px 0 0">' + esc(warn) + '</p>' : '');
+    if (preview && n) {
+      o += '<div id="stglist" style="margin-top:6px">' + STAGED.map(function (it, i) {
+        var f = stPos(it.key), g = it.key2 ? stPos(it.key2) : null;
+        if (it.kind === 'remove') return '<div class="small stgline" data-i="' + i + '" style="border-top:1px solid #bfdbfe;padding:5px 0">Then <b>remove ' + esc(it.name) + '</b> (it stays listed with Undo) <button class="stgx" data-i="' + i + '" style="border:0;background:none;color:#b91c1c;font-weight:bold;cursor:pointer">✕</button><div class="stgerr"></div></div>';
+        return '<div class="small stgline" data-i="' + i + '" style="border-top:1px solid #bfdbfe;padding:5px 0">' + (it.kind === 'move'
+          ? '<b>' + esc(it.name) + '</b>: ' + esc(f ? stLabel(f.p.task) : '?') + ' → <b>' + esc(stLabel(it.task)) + '</b>' + (it.overfill ? ' <span style="color:#b45309">(over the count)</span>' : '')
+          : '<b>' + esc(it.name) + '</b> (' + esc(f ? stLabel(f.p.task) : '?') + ') ⇄ <b>' + esc(it.name2) + '</b> (' + esc(g ? stLabel(g.p.task) : '?') + ')') +
+          '<div class="stgerr"></div></div>';
+      }).join('') + '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn primary sm" id="stgsave" style="width:auto">Save ' + n + ' change' + (n === 1 ? '' : 's') + ' and email them</button><button class="btn sm" id="stgback" style="width:auto">Keep editing</button></div>' +
+        '<p class="small muted" style="margin:4px 0 0">Each person gets one email with where they ended up.</p></div>';
+    }
+    bar.innerHTML = o;
+    Array.prototype.forEach.call(document.querySelectorAll('.stgx'), function (x) { x.onclick = function () { STAGED.splice(+x.getAttribute('data-i'), 1); stageDraw('', !!document.getElementById('stglist')); }; });
+    var $ = function (id) { return document.getElementById(id); };
+    if ($('stgpv')) $('stgpv').onclick = function () { stageDraw('', !preview); };
+    if ($('stgback')) $('stgback').onclick = function () { stageDraw(); };
+    if ($('stgclr')) $('stgclr').onclick = function () { var b = this; twoTap(b, 'Tap again to clear all', function () { STAGED = []; stageDraw(); }); };
+    if ($('stgsave')) $('stgsave').onclick = function () { stageSave(this); };
+  }
+  function stageSave(b) {
+    var src = ROSTER.src, date = ROSTER.date, i = 0, done = 0;
+    var sv0 = STAGED.saved; STAGED.sort(function (a, c) { return (a.kind === 'remove') - (c.kind === 'remove'); }); STAGED.saved = sv0;   // removes go last
+    b.disabled = true;
+    var stop = function (it, idx, e) {
+      var sv = STAGED.saved || 0; stageDraw(sv ? sv + ' saved so far. Fix the one below, then Save the rest.' : '', true); STAGED.saved = sv;   // redraw so lines match what's left
+      b = document.getElementById('stgsave'); if (b) b.textContent = 'Save the rest (' + STAGED.length + ')';
+      var line = document.querySelector('.stgline[data-i="' + idx + '"] .stgerr'); if (!line) return;
+      var html = '<p class="err small" style="margin:2px 0">' + esc(e.message) + '</p>';
+      if (/type a reason/i.test(e.message)) html += '<input class="stgrsn" maxlength="200" placeholder="Reason (logged)" style="width:100%;box-sizing:border-box;margin:2px 0;font-size:16px">';
+      if (/anyway and overfill it\?$/.test(e.message)) html += '<label class="small"><input type="checkbox" class="stgovf" style="width:auto;margin:0 4px 0 0">Yes, overfill it</label>';
+      line.innerHTML = html;
+      var ri = line.querySelector('.stgrsn'), ov = line.querySelector('.stgovf');
+      if (ri) ri.oninput = function () { it.reason = ri.value.trim(); };
+      if (ov) ov.onchange = function () { it.overfill = ov.checked; };
+    };
+    var next = function () {
+      if (i >= STAGED.length) {
+        done = STAGED.saved || done; STAGED = [];
+        return call('adminHubDo', adminReq({ op: 'boardSend', src: src, date: date })).then(function (x) { finish(x.text); }).catch(function () { finish(''); });
+      }
+      var it = STAGED[i]; b.textContent = 'Saving ' + (i + 1) + ' of ' + STAGED.length + '…';
+      if (it.kind === 'remove') return call('adminBoardRemove', adminReq({ src: src, date: date, code: it.code, cancel: true, reason: 'Stand removed' })).then(function () { STAGED.splice(i, 1); done++; STAGED.saved = (STAGED.saved || 0) + 1; next(); })
+        .catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); stop(it, i, e); });
+      var body = it.kind === 'move' ? { op: 'move', key: it.key, src: src, date: date, task: it.task, note: it.note || '', reason: it.reason || '', overfill: !!it.overfill, hold: true }
+        : { op: 'swap', key: it.key, key2: it.key2, reason: it.reason || '', hold: true };
+      call('adminHubDo', adminReq(body)).then(function () { STAGED.splice(i, 1); done++; STAGED.saved = (STAGED.saved || 0) + 1; next(); })
+        .catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); stop(it, i, e); });
+    };
+    var finish = function (txt) { state.keepY = window.scrollY; homeC(true); adminRoster(src, date, 'Saved ' + done + ' change' + (done === 1 ? '' : 's') + '. ' + (txt || '')); };
+    // retry after a stop: the remaining items start from the top again
+    i = 0; next();
+  }
   function rosterPanelDone() { if (ROSTER_PANEL && window.__hubSheet === ROSTER_PANEL && !ROSTER_SWAP) { var f = ROSTER_PANEL; ROSTER_PANEL = null; sheetDone(f); } }
   /** Dec 19 (Nick): the roster is the one screen for a game: rename, remove and add stands, and swap two people, right here. */
   function rosterStandTools(r, src, date) {
@@ -3281,8 +3386,9 @@
       // Dec 19 (Nick): remove always leaves an undo. The stand stays in the list, marked removed, with "Undo: put it back".
       box.innerHTML = '<div style="border:1px solid #fecaca;background:#fef2f2;color:#1f2937;border-radius:10px;padding:8px;margin:6px 0">' +
         '<b>Remove ' + esc(nm) + '?</b> ' + (n ? n + ' still on it. Best fit moves them to open spots on other stands (same position first, they get one email each), or cancel their spots.' : 'Nobody is on it.') + ' You can <b>Undo</b>.' +
-        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' + (n ? '<button class="btn sm primary rsbest" style="width:auto">✦ Best fit: move ' + n + ', then remove</button>' : '') + '<button class="btn sm rscx" style="width:auto;color:#b91c1c">Remove ' + esc(nm) + (n ? ' and cancel ' + n + ' spot' + (n === 1 ? '' : 's') : '') + '</button></div>' +
-        '<p class="small rsm" style="margin:4px 0 0"></p></div>';
+        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' + (n ? '<button class="btn sm primary rsbest" style="width:auto">✦ Best fit: move ' + n + ', then remove (Preview first)</button>' : '') + '<button class="btn sm rscx" style="width:auto;color:#b91c1c">Remove ' + esc(nm) + (n ? ' and cancel ' + n + ' spot' + (n === 1 ? '' : 's') : '') + '</button></div>' +
+        '<button class="btn sm rsno" style="width:auto;margin-top:6px">Keep it</button><p class="small rsm" style="margin:4px 0 0"></p></div>';
+      box.querySelector('.rsno').onclick = function () { box.innerHTML = ''; rosterPanelDone(); };
       var go = function (b, cancel, label) {
         twoTap(b, label, function () {
           b.disabled = true; b.textContent = 'Removing…';
@@ -3295,11 +3401,17 @@
         var tg = []; r.stands.forEach(function (s) { if (s.code === code || s.canceled) return; s.positions.forEach(function (p) { tg.push({ task: p.task, code: s.code, t: bType(p), open: p.q - p.people.length }); }); });
         st0.positions.forEach(function (p) { var t = bType(p); p.people.forEach(function (x) {
           var best = null; [true, false].forEach(function (same) { if (best) return; tg.forEach(function (g) { if ((g.t === t) !== same) return; var o = g.open - (used[g.task] || 0); if (o > 0 && (!best || o > best.o)) best = { g: g, o: o }; }); });
-          if (best) { used[best.g.task] = (used[best.g.task] || 0) + 1; plan.push({ key: x.key, name: x.name, task: best.g.task, to: best.g.code }); } else left.push(x.name);
+          var over = false;
+          if (!best) tg.forEach(function (g) { if (g.t !== t) return; var o = g.open - (used[g.task] || 0); if (!best || o > best.o) { best = { g: g, o: o }; over = true; } });   // Dec 19: nowhere open: same position, over the count (shown in Preview)
+          if (best) { used[best.g.task] = (used[best.g.task] || 0) + 1; plan.push({ key: x.key, name: x.name, task: best.g.task, to: best.g.code, over: over }); } else left.push(x.name);
         }); });
         var m = box.querySelector('.rsm');
         if (left.length) { m.className = 'small err rsm'; m.textContent = 'Not enough open spots on other stands for ' + left.join(', ') + '. Move them by hand first (Move lets you go over), then Remove.'; return; }
-        twoTap(bb, 'Tap again: move ' + plan.length + ' and remove ' + nm, function () {
+        // Dec 19 (QA): Best fit tags the moves and the remove for Preview (nothing saved halfway); Save does the moves, then the remove
+        plan.forEach(function (q) { rosterStage({ kind: 'move', key: q.key, name: q.name, task: q.task, overfill: q.over }); });
+        rosterStage({ kind: 'remove', key: 'rem|' + code, code: code, name: nm });
+        box.innerHTML = ''; stageDraw('', true); var sb = document.getElementById('rstage'); if (sb) sb.scrollIntoView({ block: 'nearest' });
+        if (false) twoTap(bb, 'Tap again: move ' + plan.length + ' and remove ' + nm, function () {
           var i = 0; bb.disabled = true;
           var next = function () {
             if (i >= plan.length) return call('adminBoardRemove', adminReq({ src: src, date: date, code: code, cancel: true, reason: 'Stand removed' })).then(function () { back('Moved ' + plan.length + ' (Best fit) and removed ' + nm + '. It stays in the list: tap Undo to put it back (people stay where they were moved).'); }).catch(function (e) { bb.disabled = false; fail(e, m); });
@@ -3327,14 +3439,15 @@
       call('adminBoardAdd', adminReq({ src: src, date: date, name: n, lead: +document.getElementById('raddl').value, permit: +document.getElementById('raddp').value, non: +document.getElementById('raddnp').value }))
         .then(function (x) { state.keepY = null; homeC(true); adminRoster(src, date, x.text + ' Next: tap Move on each person who goes there and pick ' + n + ' from the list (or use Swap).'); }).catch(function (e) { b.disabled = false; b.textContent = 'Add stand'; fail(e, m); });
     });
-    on('#rswx', 'click', function () { ROSTER_SWAP = null; adminRoster(src, date); });
+    on('#rswx', 'click', function () { ROSTER_SWAP = null; swapBanner(); });
     on('.rswap', 'click', function () {
       var key = this.getAttribute('data-key'), name = this.getAttribute('data-name');
       if (!ROSTER_SWAP || ROSTER_SWAP.src !== src || ROSTER_SWAP.date !== date || ROSTER_SWAP.key === key) {
         ROSTER_SWAP = ROSTER_SWAP && ROSTER_SWAP.key === key ? null : { key: key, name: name, src: src, date: date };
         if (ROSTER_SWAP) rosterPanel();
-        var y = window.scrollY; adminRoster(src, date); setTimeout(function () { window.scrollTo(0, y); }, 60); return;
+        swapBanner(); return;   // Dec 19 (Nick): no reload, just the banner
       }
+      if (ROSTER_STAGE !== false) { var a0 = ROSTER_SWAP; ROSTER_SWAP = null; swapBanner(); rosterStage({ kind: 'swap', key: a0.key, name: a0.name, key2: key, name2: name }); return; }
       var a = ROSTER_SWAP, b = this; b.disabled = true; b.textContent = 'Swapping…';
       var doSwap = function (reason, btn, label) {
         call('adminHubDo', adminReq({ op: 'swap', key: a.key, key2: key, reason: reason || '' })).then(function (x) { ROSTER_SWAP = null; back(x.text + ' Each gets a short email.'); })
@@ -3356,7 +3469,8 @@
       ROSTER = r; rosterPanelDone();   // a fresh roster = any panel is closed; drop its Back entry
       var o = adminBar() + '<div class="card"><div class="row"><button class="btn sm" id="rback">← Back</button><b>' + esc(r.name) + ' · ' + esc(r.day) + '</b>' + (adminLevel() >= 2 ? '<button class="btn sm primary" id="rboard">Stand board</button>' : '') + '<span class="small muted">' +
         ({ open: 'Open', locked: 'Locked', notyet: 'Not open yet' }[r.state] || r.state) + '</span></div>' + (r.lockLabel ? '<p class="small muted">Sign-up closes ' + esc(r.lockLabel) + '</p>' : '') + '<p class="small muted" style="margin:6px 0 0">Kept 2 minutes. <a href="#" class="memore">Refresh now</a></p>' +
-        (flash ? '<p class="ok" style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<div id="act"></div></div>';
+        (flash ? '<p class="ok" style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<div id="act"></div></div>' +
+        '<div class="card" id="rstage" style="display:none;border:2px dashed #2563eb;background:#eff6ff;color:#1f2937;position:sticky;top:0;z-index:5"></div>';
       var rc = reachOf(r), canAnn = adminLevel() >= 2;
       // Dec 16 (78): special announcement for everyone at this game (blank = none)
       if (canAnn || r.announce) o += '<div class="card" style="border:1px solid #F59E0B;background:#fffbeb"><b>📣 Announcement for everyone at this game</b>' +
@@ -3367,8 +3481,7 @@
         '<label class="small">Lead<select id="raddl"><option>1</option><option>0</option></select></label><label class="small">Permit<input id="raddp" type="number" min="0" max="20" value="2" style="width:4em"></label>' +
         '<label class="small">Non-permit<input id="raddnp" type="number" min="0" max="20" value="3" style="width:4em"></label><button class="btn sm primary" id="raddgo" style="width:auto">Add stand</button></div>' +
         '<p class="small muted" id="raddmsg" style="margin:4px 0 0">Opens for sign-up right away. Then Move people in.</p></div>';
-      if (ROSTER_SWAP && ROSTER_SWAP.src === src && ROSTER_SWAP.date === date) o += '<div class="card" style="border:2px solid #2563eb;background:#eff6ff;position:sticky;top:0;z-index:5"><b>Swapping ' + esc(ROSTER_SWAP.name) + '</b> · tap <b>Swap</b> on the person to trade places with. <button class="btn sm" id="rswx" style="width:auto">Cancel</button><p class="err" id="rswmsg"></p>' +
-        '<div id="rswr" style="display:none"><input id="rswreason" maxlength="200" placeholder="Reason (logged), like: paperwork coming Monday, OK\'d by Nick" style="width:100%;box-sizing:border-box;margin:4px 0;font-size:16px"><button class="btn sm primary" id="rswgo" style="width:auto">Swap anyway</button></div></div>';
+      // Dec 19: the swap banner is drawn by swapBanner() (no reload)
       r.stands.forEach(function (st) {
         var sn = rc.byStand[st.code] || [];
         o += '<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + esc(st.code) + (st.canceled ? ' <span class="err">canceled' + (st.why ? ': ' + esc(st.why) : '') + '</span>' : '') +
@@ -3378,7 +3491,7 @@
           (st.canceled && adminLevel() >= 3 ? '<button class="btn sm primary rsundo" data-code="' + esc(st.code) + '" style="width:auto">Undo: put it back</button>' : '') + '</span></h2>' +
           '<div class="rsbox" id="rsbox-' + esc(st.code) + '"></div>' +
           (!st.canceled && adminLevel() >= 2 && !st.positions.some(function (p) { return p.people.length; }) ? '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><b>Empty.</b> Tap <b>Move</b> on someone and pick ' + esc(window.hubStandName ? window.hubStandName(st.code) : st.code) + '.</div>' : '');   // Dec 19 (Nick): one screen per game: rename / remove / add stands right on the roster
-        o += rosterSpots(st, adminLevel() >= 2, rc);   // Dec 10 (75)
+        o += '<div class="rspw" data-code="' + esc(st.code) + '">' + rosterSpots(st, adminLevel() >= 2, rc) + '</div>';   // Dec 10 (75); Dec 19: wrapper so a Location pick redraws it in place
         var sa = (r.standAnn || {})[st.code] || '';   // Dec 16 (78): the stand's announcement (the lead's, or set here)
         if (!st.canceled && (canAnn || sa)) o += '<details style="margin:6px 0"' + (sa ? ' open' : '') + '><summary class="small" style="cursor:pointer;color:#b45309;font-weight:bold">📣 Stand announcement' + (sa ? '' : ' (none)') + '</summary>' +
           (canAnn ? '<textarea class="anntxt" data-code="' + esc(st.code) + '" maxlength="1000" rows="2" placeholder="Blank = none. Only this stand\'s crew sees it." style="width:100%;box-sizing:border-box;margin-top:4px">' + esc(sa) + '</textarea><button class="btn sm annsave" data-code="' + esc(st.code) + '">Save</button>'
@@ -3426,6 +3539,9 @@
         rosterPanel();
         adminAct(this.getAttribute('data-op'), this.getAttribute('data-key'), this.getAttribute('data-name'), this.getAttribute('data-task')); });
       rosterStandTools(r, src, date);
+      if (!STAGED) STAGED = [];   // (declared further down the file than the first roster render)
+      if (STAGED.length && (STAGED.src !== src || STAGED.date !== date)) STAGED = [];   // tags belong to one game
+      STAGED.src = src; STAGED.date = date; stageDraw(); swapBanner();
       var rdo = function (b, body, busy, say) {   // Dec 2: co-lead + time requests. say = the message to show instead of the server's
         b.disabled = true; var t0 = b.textContent; if (busy) b.textContent = busy;
         call('adminHubDo', adminReq(body)).then(function (x) { state.keepY = window.scrollY; adminRoster(ROSTER.src, ROSTER.date, say || x.text); })
@@ -3439,6 +3555,11 @@
         sel.disabled = true; tag.style.color = '#6b7280'; tag.textContent = 'Saving…';
         call('adminHubDo', adminReq({ op: 'spot', key: sel.getAttribute('data-key'), spot: v })).then(function () {
           sel.disabled = false; sel.setAttribute('data-was', v); tag.style.color = '#16a34a'; tag.textContent = '✓ Saved'; homeC(true);
+          // Dec 19 (QA): redraw the SPLIT INTO line (counts, lead, Best fit) in place
+          var f = stPos(sel.getAttribute('data-key')); if (f) { f.x.spot = v; var w = document.querySelector('.rspw[data-code="' + f.st.code + '"]');
+            if (w) { var ed = w.querySelector('.spedit'), tmp = document.createElement('div'); tmp.innerHTML = rosterSpots(f.st, adminLevel() >= 2, reachOf(ROSTER));
+              var ned = tmp.querySelector('.spedit'); if (ed && ned) ned.parentNode.replaceChild(ed, ned); w.innerHTML = ''; while (tmp.firstChild) w.appendChild(tmp.firstChild);
+              Array.prototype.forEach.call(w.querySelectorAll('.spbest'), function (bb) { bb.addEventListener('click', spBest); }); } }
         }).catch(function (e) { sel.disabled = false; sel.value = was; tag.style.color = '#b91c1c'; tag.textContent = e.message; if (/expired|sign in with google/i.test(e.message)) adminFail(e); });
       });
       on('.spundo', 'click', function () {
@@ -3451,7 +3572,7 @@
           next();
         }).catch(function (e) { b.disabled = false; b.textContent = 'Undo: split it again'; if (/expired|sign in with google/i.test(e.message)) adminFail(e); else b.insertAdjacentHTML('afterend', '<p class="err small">' + esc(e.message) + '</p>'); });
       });
-      on('.spbest', 'click', function () {
+      var spBest = function () {
         var b = this, c = b.getAttribute('data-code'), st = r.stands.filter(function (x) { return x.code === c; })[0]; if (!st) return;
         var ppl = []; st.positions.forEach(function (p) { p.people.forEach(function (x) { ppl.push({ key: x.key, t: bType(p), spot: x.spot || '' }); }); });
         var plan = locBestFit(st.spots || [], st.need || {}, ppl), i = 0; if (!plan.length) return;
@@ -3463,7 +3584,8 @@
             .catch(function (e) { b.disabled = false; b.textContent = '✦ Best fit (try again)'; if (/expired|sign in with google/i.test(e.message)) adminFail(e); else b.insertAdjacentHTML('afterend', '<p class="err small">' + esc(e.message) + '</p>'); });
         };
         next();
-      });
+      };
+      on('.spbest', 'click', spBest);
       on('.rsplit', 'click', function () {
         var c = this.getAttribute('data-code'), st = r.stands.filter(function (x) { return x.code === c; })[0]; if (!st) return;
         rosterPanel();
@@ -3554,7 +3676,7 @@
         var s = '<optgroup label="' + esc(r.name + ' · ' + r.day) + '">';
         r.stands.forEach(function (st) { if (st.canceled) return; st.positions.forEach(function (p) {
           var open = p.q - p.people.length;
-          s += '<option value="' + esc(r.src + '\u0001' + r.date + '\u0001' + p.task) + '">' + esc(p.task + ' · ' + (open > 0 ? open + ' open' : 'full (you can overfill)')) + '</option>';   // Dec 16: admins may overfill
+          s += '<option value="' + esc(r.src + '\u0001' + r.date + '\u0001' + p.task) + '">' + esc((p.lead ? p.task.replace(/\)\s.*$/, ') Stand Lead') : p.task) + ' · ' + (open > 0 ? open + ' open' : 'full (you can overfill)')) + '</option>';   // Dec 16: admins may overfill
         }); });
         return s + '</optgroup>';
       };
@@ -3578,7 +3700,11 @@
       if (multi) { if (!picks.length) { $('amsg').textContent = 'Search for and tap at least one volunteer.'; return; } }
       else if (needPerson) { if (!pick.pid) { $('amsg').textContent = 'Search for and pick a volunteer.'; return; } body.pid = pick.pid; }
       if (op === 'add') { body.src = ROSTER.src; body.date = ROSTER.date; body.task = task; }
-      if (needSpot) { var v = $('aspot').value; if (!v) { $('amsg').textContent = 'Pick where to move them.'; return; } v = v.split('\u0001'); body.src = v[0]; body.date = v[1]; body.task = v[2]; }
+      if (needSpot) { var v = $('aspot').value; if (!v) { $('amsg').textContent = 'Pick where to move them.'; return; } v = v.split('\u0001'); body.src = v[0]; body.date = v[1]; body.task = v[2];
+        if (v[0] === ROSTER.src && v[1] === ROSTER.date) {   // Dec 19 (Nick): moves on this game are tagged, not saved; Preview saves them all at once
+          rosterStage({ kind: 'move', key: key, name: name, task: v[2], note: body.note, reason: $('arsn') ? $('arsn').value : '' });
+          box.innerHTML = ''; rosterPanelDone(); return;
+        } }
       if ($('acr')) body.credit = $('acr').value;
       if ($('aovl')) body.ovLead = $('aovl').checked;
       if ($('arsn')) body.reason = $('arsn').value;
