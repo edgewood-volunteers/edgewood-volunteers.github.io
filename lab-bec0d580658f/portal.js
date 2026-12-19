@@ -2888,6 +2888,8 @@
     sts.forEach(function (st) { st.positions.forEach(function (p) { q += p.q; f += p.people.length; }); });
     var o = adminBar() + '<div class="card"><div class="row"><button class="btn sm" id="bback">← Roster</button><b>Stand board · ' + esc(r.name) + ' · ' + esc(r.day) + '</b></div>' +
       '<p class="small muted" style="margin:6px 0 0">' + sts.length + ' stand' + (sts.length === 1 ? '' : 's') + ' · ' + f + ' of ' + q + ' filled · <a href="#" id="brefresh">Refresh</a></p>' +
+      (can2 ? '<p class="small" style="margin:6px 0 0">Tap names to move or swap people. To split people off into a new stand, pick them and choose <b>A new stand for them</b>.</p>' : '') +
+      (can3 ? '<button class="btn sm" id="baddtop" style="width:auto;margin-top:8px;border-radius:99px">+ Add stand</button>' : '') +
       (flash ? '<p style="color:#1e7e34;font-weight:bold;margin:8px 0 0">' + esc(flash) + '</p>' : '') + '<p class="err" id="bmsg"></p></div>';
     // Dec 18 (Nick): board changes email nobody until "Done moving, send emails" (one email each, from where they started to where they ended)
     var held = r.held || [];
@@ -2928,9 +2930,12 @@
       o += '<div id="bbar" style="position:fixed;left:0;right:0;bottom:0;z-index:60;background:#0b2545;color:#fff;padding:10px 12px calc(14px + env(safe-area-inset-bottom))"><div style="max-width:760px;margin:0 auto">' +
         '<b>' + P0.length + ' picked: ' + esc(P0.map(function (k) { return k.name; }).join(', ')) + ' (' + esc(Object.keys(types).join(', ')) + ')</b>' +
         (canSwap ? '<button class="btn" id="bswap" style="width:100%;margin:8px 0 0;background:#fff;color:#0b2545;font-weight:bold">⇄ Swap ' + esc(String(P0[0].name).split(' ')[0]) + ' and ' + esc(String(P0[1].name).split(' ')[0]) + '</button>' : '') +
-        '<div style="display:flex;gap:6px;margin-top:8px"><select id="bdest" style="flex:1 1 auto;width:auto;min-width:0;font-size:16px;margin:0"><option value="">Move to…</option>' + tg.map(function (x) { return '<option value="' + esc(x.v) + '"' + (BOARD.dest === x.v ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
+        '<div style="display:flex;gap:6px;margin-top:8px"><select id="bdest" style="flex:1 1 auto;width:auto;min-width:0;font-size:16px;margin:0"><option value="">Move to…</option>' +
+          (adminLevel() >= 3 ? '<option value="__new"' + (BOARD.dest === '__new' ? ' selected' : '') + '>＋ A new stand for them…</option>' : '') +   // Dec 19 (Nick): split people off into a new stand without leaving the board
+          tg.map(function (x) { return '<option value="' + esc(x.v) + '"' + (BOARD.dest === x.v ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
         '<button class="btn" id="bmove" style="flex:0 0 auto;width:auto;margin:0;background:#fbbf24;color:#0b2545;border-color:#fbbf24;font-weight:bold">Move</button><button class="btn" id="bpickx" style="flex:0 0 auto;width:auto;margin:0;background:transparent;color:#fff">✕</button></div>' +
         '<div class="small" id="bwarn" style="color:#fcd34d;margin-top:6px"></div>' +
+        '<input id="bnewn" maxlength="24" placeholder="New stand name, like 5E or North Grill" style="display:' + (BOARD.dest === '__new' ? 'block' : 'none') + ';width:100%;box-sizing:border-box;margin-top:6px;font-size:16px">' +
         '<input id="breason" maxlength="200" placeholder="Reason (it is logged)" style="display:' + (BOARD.rsArm ? 'block' : 'none') + ';width:100%;box-sizing:border-box;margin-top:6px;font-size:16px"></div></div>';
     }
     h(o + footer()); wireAdminBar();
@@ -2938,9 +2943,19 @@
   }
   function bWarn() {
     var w = document.getElementById('bwarn'), d = document.getElementById('bdest'); if (!w || !d) return;
+    var nn = document.getElementById('bnewn'), mb = document.getElementById('bmove');
+    if (nn) nn.style.display = d.value === '__new' ? 'block' : 'none';
+    if (d.value === '__new') {
+      var c = bNewSize(BOARD.picked);
+      if (mb && !BOARD.ofArm && !BOARD.rsArm) mb.textContent = 'Create + move';
+      w.textContent = 'Makes the stand with 1 Stand Lead, ' + c.P + ' Permit and ' + c.N + ' Non-permit spots, open for sign-up at the game\'s times, then moves ' + (BOARD.picked.length === 1 ? 'them' : 'all ' + BOARD.picked.length) + ' in.';
+      return;
+    }
     var tg = bTargets(BOARD.picked[0].t).filter(function (x) { return x.v === d.value; })[0], n = BOARD.picked.length;
     w.textContent = tg && tg.open < n ? 'Only ' + Math.max(tg.open, 0) + ' open there. Moving ' + (n === 2 ? 'both' : n === 1 ? 'them' : 'all ' + n) + ' overfills it by ' + (n - Math.max(tg.open, 0)) + '. It asks first.' : '';
   }
+  /** Spots for a stand made for the picked people: the usual 1 / 2 / 3, grown to fit everyone picked. */
+  function bNewSize(list) { var c = { L: 0, P: 0, N: 0 }; list.forEach(function (k) { c[k.t]++; }); return { L: 1, P: Math.max(c.P, 2), N: Math.max(c.N, 3) }; }
   function bErr(e, id) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); var m = document.getElementById(id || 'bmsg'); if (m) { m.className = 'err'; m.textContent = e.message; } else alert(e.message); }
   function bReload(msg) { homeC(true); adminBoard(BOARD.r.src, BOARD.r.date, msg); }
   function bSms(nums, body, btn) {
@@ -2987,6 +3002,7 @@
     var r = BOARD.r;
     on('#bback', 'click', function () { adminRoster(r.src, r.date); });
     on('#brefresh', 'click', function (e) { e.preventDefault(); bReload(); });
+    on('#baddtop', 'click', function () { var i = document.getElementById('baddn'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } });
     on('.bpk', 'click', function () {
       var key = this.getAttribute('data-key'), hit = null;
       r.stands.forEach(function (st) { st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.key === key) hit = { key: key, name: x.name, phone: bPhone(x.phone), t: bType(p), code: st.code, task: p.task }; }); }); });
@@ -3014,7 +3030,7 @@
       call('adminHubDo', adminReq({ op: 'boardSend', src: r.src, date: r.date })).then(function (x) { bReload(x.text); })
         .catch(function (e) { b.disabled = false; b.textContent = 'Done moving, send emails'; bErr(e); });
     });
-    on('#bdest', 'change', function () { BOARD.dest = this.value; BOARD.ofArm = null; BOARD.rsArm = null; bWarn(); var b = document.getElementById('bmove'); if (b) b.textContent = 'Move'; });
+    on('#bdest', 'change', function () { BOARD.dest = this.value; BOARD.ofArm = null; BOARD.rsArm = null; var b = document.getElementById('bmove'); if (b) b.textContent = 'Move'; bWarn(); });
     bWarn();
     on('#bmove', 'click', function () {
       if (BOARD.ofArm) { var a = BOARD.ofArm; BOARD.ofArm = null; return bMoveRun(a.list, a.dest, true, this, a.prior); }
@@ -3024,6 +3040,22 @@
         var ra = BOARD.rsArm; BOARD.rsArm = null; BOARD.reason = rv.trim(); return bMoveRun(ra.list, ra.dest, ra.overfill, this, ra.prior);
       }
       var d = document.getElementById('bdest').value; if (!d) return bErr(new Error('Pick where they go first.'));
+      if (d === '__new') {
+        var b = this, nm = (document.getElementById('bnewn').value || '').trim(), list = BOARD.picked.slice(), c = bNewSize(list), w = document.getElementById('bwarn');
+        if (!nm) { if (w) w.textContent = 'Give the new stand a name first.'; document.getElementById('bnewn').focus(); return; }
+        if (!bStands().some(function (st) { return bNumbered(st.code); })) nm = nm.toUpperCase();
+        b.disabled = true; b.textContent = 'Making ' + nm + '…';
+        return call('adminBoardAdd', adminReq({ src: r.src, date: r.date, name: nm, lead: 1, permit: c.P, non: c.N })).then(function (x) {
+          var i = 0, done = 0, next = function () {
+            if (i >= list.length) { BOARD.picked = []; BOARD.dest = ''; BOARD.textedMoved = false; BOARD.reason = ''; return bReload(nm + ' added and ' + done + ' moved in. Emails wait until you tap Done moving, send emails.'); }
+            var k = list[i];
+            call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: '(' + x.code + ') ' + bTy(k.t), overfill: true, hold: true, reason: BOARD.reason || '' }))
+              .then(function () { BOARD.moved.push({ name: k.name, phone: k.phone, to: nm }); done++; i++; next(); })
+              .catch(function (e) { BOARD.picked = list.slice(i); BOARD.dest = ''; bReload(nm + ' added and ' + done + ' moved in.'); setTimeout(function () { bErr(new Error(k.name + ': ' + e.message + ' Pick them again to move them.')); }, 80); });
+          };
+          next();
+        }).catch(function (e) { b.disabled = false; b.textContent = 'Create + move'; if (w) w.textContent = e.message; });
+      }
       bMoveRun(BOARD.picked.slice(), d, false, this);
     });
     on('.bren', 'click', function () { BOARD.ren = this.getAttribute('data-code'); BOARD.picked = []; var y = window.scrollY; bDraw(); window.scrollTo(0, y); var i = document.getElementById('bren'); if (i) { i.focus(); i.select(); } });
