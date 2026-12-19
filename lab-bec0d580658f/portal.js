@@ -139,7 +139,9 @@
       H + '[style*="background:#fff6f3"]{background:#2A1416 !important;border-color:#7F1D1D !important}',
       H + '[style*="background:#FEF3C7"],' + H + '[style*="background:#fef3c7"]{background:#3A2E0A !important;color:#FCD98A !important}',
       // Dec 2 (Nick's screenshot): lead crew page, time requests card (#fffbeb) stayed cream with light text; co-lead hint (#4b5563) was gray on brown
-      H + '[style*="background:#fffbeb"]{background:#2A220C !important;color:#F1E3B8 !important;border-color:#7A5B0F !important}' + H + '[style*="border-top:1px solid #fde68a"]{border-color:#7A5B0F !important}',
+      H + '[style*="background:#fffbeb"]{background:#2A220C !important;color:#F1E3B8 !important;border-color:#7A5B0F !important}' +
+      H + '[style*="background:#fef2f2"]{background:#2A1416 !important;color:#FECACA !important;border-color:#7F1D1D !important}' + H + '[style*="background:#eff6ff"]{background:#0F1E3A !important;color:#BFDBFE !important;border-color:#1D4ED8 !important}' +
+      H + '[style*="background:#ecfdf5"]{background:#0C2A1E !important;color:#BBF7D0 !important;border-color:#166534 !important}' + H + '[style*="background:#ecfdf5"] b{color:#86EFAC !important}' +   // Dec 19: roster remove box, swap banner, board send card + H + '[style*="border-top:1px solid #fde68a"]{border-color:#7A5B0F !important}',
       H + '[style*="color:#4b5563"]{color:#CBD5E1 !important}',
       H + '[style*="#e5e7eb"],' + H + '[style*="#e2e8f0"],' + H + '[style*="#e6ebf1"],' + H + '[style*="#eef2f6"],' + H + '[style*="#d6dde6"],' + H + '[style*="#c7d2fe"],' + H + '[style*="#e0b4a8"]{border-color:#2B3A55 !important}',
       H + '[style*="color:#b45309"],' + H + '[style*="color:#B45309"]{color:#FBBF24 !important}' + H + '[style*="color:#15803d"],' + H + '[style*="color:#1e7e34"]{color:#4ADE80 !important}',
@@ -3220,7 +3222,7 @@
         '<label class="small">Lead<select id="raddl"><option>1</option><option>0</option></select></label><label class="small">Permit<input id="raddp" type="number" min="0" max="20" value="2" style="width:4em"></label>' +
         '<label class="small">Non-permit<input id="raddnp" type="number" min="0" max="20" value="3" style="width:4em"></label><button class="btn sm primary" id="raddgo" style="width:auto">Add stand</button></div>' +
         '<p class="small muted" id="raddmsg" style="margin:4px 0 0">Opens for sign-up right away at the game\'s stand times. Then use Move on anyone to put them there.</p></div>';
-      if (ROSTER_SWAP && ROSTER_SWAP.src === src && ROSTER_SWAP.date === date) o += '<div class="card" style="border:2px solid #2563eb;background:#eff6ff;position:sticky;top:0;z-index:5"><b>Swapping ' + esc(ROSTER_SWAP.name) + '.</b> Tap <b>Swap</b> on the person to trade places with. <button class="btn sm" id="rswx" style="width:auto">Cancel</button><p class="err" id="rswmsg"></p></div>';
+      if (ROSTER_SWAP && ROSTER_SWAP.src === src && ROSTER_SWAP.date === date) o += '<div class="card" style="border:2px solid #2563eb;background:#eff6ff;position:sticky;top:0;z-index:5"><b>Swapping ' + esc(ROSTER_SWAP.name) + '</b> · tap <b>Swap</b> on the person to trade places with. <button class="btn sm" id="rswx" style="width:auto">Cancel</button><p class="err" id="rswmsg"></p></div>';
       r.stands.forEach(function (st) {
         var sn = rc.byStand[st.code] || [];
         o += '<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + esc(st.code) + (st.canceled ? ' <span class="err">canceled' + (st.why ? ': ' + esc(st.why) : '') + '</span>' : '') +
