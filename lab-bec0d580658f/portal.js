@@ -141,6 +141,7 @@
       // Dec 2 (Nick's screenshot): lead crew page, time requests card (#fffbeb) stayed cream with light text; co-lead hint (#4b5563) was gray on brown
       H + '[style*="background:#fffbeb"]{background:#2A220C !important;color:#F1E3B8 !important;border-color:#7A5B0F !important}' +
       H + '[style*="background:#f0f9ff"]{background:#0F1E3A !important;color:#BFDBFE !important;border-color:#1D4ED8 !important}' +
+      H + '.stgbar{background:#0F1E3A !important;color:#BFDBFE !important;border-color:#3B82F6 !important}' + H + '.stgbar .muted,' + H + '.stgbar .small{color:#BFDBFE !important}' + H + '.spmath{background:#0B1220 !important;color:#E5E7EB !important}' +   // Dec 19: roster tags bar + split math (class, since a style change re-serializes the attribute)
       H + '[style*="background:#fef2f2"]{background:#2A1416 !important;color:#FECACA !important;border-color:#7F1D1D !important}' + H + '[style*="background:#eff6ff"]{background:#0F1E3A !important;color:#BFDBFE !important;border-color:#1D4ED8 !important}' +
       H + '[style*="background:#ecfdf5"]{background:#0C2A1E !important;color:#BBF7D0 !important;border-color:#166534 !important}' + H + '[style*="background:#ecfdf5"] b{color:#86EFAC !important}' +   // Dec 19: roster remove box, swap banner, board send card + H + '[style*="border-top:1px solid #fde68a"]{border-color:#7A5B0F !important}',
       H + '[style*="color:#4b5563"]{color:#CBD5E1 !important}',
@@ -3003,7 +3004,7 @@
       st.positions.forEach(function (p) {
         if (p.task === notTask) return;
         var pt = bType(p), multi = st.positions.filter(function (z) { return bType(z) === pt; }).length > 1, open = p.q - p.people.length;
-        out.push({ v: st.code + '\u0001' + p.task, code: st.code, task: p.task, open: open, same: pt === t, label: bName(st.code) + ' · ' + bTy(pt) + (multi ? ' ' + p.time : '') + ' (' + (open > 0 ? open + ' open' : 'full') + ')' });
+        out.push({ v: st.code + '\u0001' + p.task, code: st.code, task: p.task, open: open, same: pt === t, label: bName(st.code) + ' · ' + bTy(pt) + (multi ? ' · ' + String(p.task).replace(/^\([^)]*\)\s*/, '') + ' ' + p.time : '') + ' (' + (open > 0 ? open + ' open' : 'full') + ')' });
       });
     });
     return out.filter(function (x) { return x.same; }).concat(out.filter(function (x) { return !x.same; }));
@@ -3331,11 +3332,12 @@
   }
   function stageSave(b) {
     var src = ROSTER.src, date = ROSTER.date, i = 0, done = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('#hub p.ok'), function (x) { x.remove(); });   // an old "Saved…" line would look finished
     var sv0 = STAGED.saved; STAGED.sort(function (a, c) { return (a.kind === 'remove') - (c.kind === 'remove'); }); STAGED.saved = sv0;   // removes go last
     b.disabled = true;
     var stop = function (it, idx, e) {
       var sv = STAGED.saved || 0; stageDraw(sv ? sv + ' saved so far. Fix the one below, then Save the rest.' : '', true); STAGED.saved = sv;   // redraw so lines match what's left
-      b = document.getElementById('stgsave'); if (b) b.textContent = 'Save the rest (' + STAGED.length + ')';
+      b = document.getElementById('stgsave'); if (b) b.textContent = 'Save ' + STAGED.length + ' change' + (STAGED.length === 1 ? '' : 's');
       var line = document.querySelector('.stgline[data-i="' + idx + '"] .stgerr'); if (!line) return;
       var html = '<p class="err small" style="margin:2px 0">' + esc(e.message) + '</p>';
       if (/type a reason/i.test(e.message)) html += '<input class="stgrsn" maxlength="200" placeholder="Reason (logged)" style="width:100%;box-sizing:border-box;margin:2px 0;font-size:16px">';
@@ -3473,7 +3475,7 @@
       var o = adminBar() + '<div class="card"><div class="row"><button class="btn sm" id="rback">← Back</button><b>' + esc(r.name) + ' · ' + esc(r.day) + '</b>' + (adminLevel() >= 2 ? '<button class="btn sm primary" id="rboard">Stand board</button>' : '') + '<span class="small muted">' +
         ({ open: 'Open', locked: 'Locked', notyet: 'Not open yet' }[r.state] || r.state) + '</span></div>' + (r.lockLabel ? '<p class="small muted">Sign-up closes ' + esc(r.lockLabel) + '</p>' : '') + '<p class="small muted" style="margin:6px 0 0">Kept 2 minutes. <a href="#" class="memore">Refresh now</a></p>' +
         (flash ? '<p class="ok" style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<div id="act"></div></div>' +
-        '<div class="card" id="rstage" style="display:none;border:2px dashed #2563eb;background:#eff6ff;color:#1f2937;position:sticky;top:0;z-index:5"></div>';
+        '<div class="card stgbar" id="rstage" style="display:none;border:2px dashed #2563eb;background:#eff6ff;color:#1f2937;position:sticky;top:0;z-index:5"></div>';
       var rc = reachOf(r), canAnn = adminLevel() >= 2;
       // Dec 16 (78): special announcement for everyone at this game (blank = none)
       if (canAnn || r.announce) o += '<div class="card" style="border:1px solid #F59E0B;background:#fffbeb"><b>📣 Announcement for everyone at this game</b>' +
