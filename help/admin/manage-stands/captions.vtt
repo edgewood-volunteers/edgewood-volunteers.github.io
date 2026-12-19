@@ -3,86 +3,89 @@ WEBVTT
 00:00:00.550 --> 00:00:09.520
 Part ten: manage stands. Create a Hub game with its stands and positions, right from your phone. You can edit it later, or delete it.
 
-00:00:10.370 --> 00:00:16.621
-Manage stands is in the Hub games card on the admin home screen. Managers and Full admins see it.
+00:00:10.370 --> 00:00:16.707
+Every game in Hub games, on the admin home, has a Manage button. Managers and Full admins see it.
 
-00:00:16.821 --> 00:00:18.920
-Tap Manage stands.
+00:00:16.907 --> 00:00:18.763
+Tap Manage to change a game.
 
-00:00:19.770 --> 00:00:23.184
-Pick a Hub game from the list to change it, or tap New game.
+00:00:18.963 --> 00:00:22.090
+To make a new game, tap plus Add game.
 
-00:00:23.384 --> 00:00:25.710
+00:00:22.940 --> 00:00:27.101
+A new game starts blank. Or pick a saved game template to start from.
+
+00:00:27.301 --> 00:00:29.627
 Type the event name and the game date.
 
-00:00:25.910 --> 00:00:32.280
+00:00:29.827 --> 00:00:36.190
 Then when the stands open and close. If the game time isn't set yet, check Time TBD.
 
-00:00:33.130 --> 00:00:40.064
+00:00:37.040 --> 00:00:43.974
 Check Open sign-up at a set time to schedule it. Leave it unchecked and sign-up opens as soon as you save.
 
-00:00:40.264 --> 00:00:45.598
+00:00:44.174 --> 00:00:49.508
 Lock sign-up stops new sign-ups and self-cancels before the game. Hand-offs still work.
 
-00:00:45.798 --> 00:00:49.233
+00:00:49.708 --> 00:00:53.143
 Status overrides both: Open now, or Closed now.
 
-00:00:49.433 --> 00:00:58.850
+00:00:53.343 --> 00:01:02.760
 Event info is the Event info button on the board and on their next shift: what to wear, where to check in. Start a line with a star for a bullet.
 
-00:00:59.700 --> 00:01:08.917
+00:01:03.610 --> 00:01:12.827
 Tick Ticket required for volunteers if they need a game ticket to get in. It shows in bold on the board, in the sign-up email, and on their dashboard.
 
-00:01:09.117 --> 00:01:13.384
+00:01:13.027 --> 00:01:17.294
 Ticket pickup info: the standard one from Settings, or this game's own.
 
-00:01:13.584 --> 00:01:16.465
+00:01:17.494 --> 00:01:20.375
 Pick a parking map, if there is one for this place.
 
-00:01:16.665 --> 00:01:22.880
+00:01:20.575 --> 00:01:26.790
 Parking info is where to park and which gate to use. Leave it blank for no Parking button.
 
-00:01:23.730 --> 00:01:27.443
-Each stand gets a short code, like 1W or SE.
+00:01:27.640 --> 00:01:33.806
+Each stand gets a name, like 1W or Beer Kiosk. Renaming it later never moves anyone.
 
-00:01:27.643 --> 00:01:30.715
+00:01:34.006 --> 00:01:37.079
 Start from layout fills in a saved set of positions.
 
-00:01:30.915 --> 00:01:37.316
+00:01:37.279 --> 00:01:43.679
 Every position is one of three: Stand Lead, Permit, or Non-permit. Pick it here, with how many people.
 
-00:01:37.516 --> 00:01:48.589
+00:01:43.879 --> 00:01:54.952
 Permit spots are for adults with an alcohol permit. Checking or unchecking Permit switches a line between Permit and Non-permit. Own time gives it a different start and end.
 
-00:01:48.789 --> 00:01:56.690
+00:01:55.152 --> 00:02:03.060
 Add position adds another line, like a second shift with its own time. Save as layout keeps this stand for next time.
 
-00:01:57.540 --> 00:02:03.109
+00:02:03.910 --> 00:02:09.479
 On a Stand Lead, Permit means that lead needs an alcohol permit, like at this beer kiosk.
 
-00:02:03.309 --> 00:02:04.931
+00:02:09.679 --> 00:02:11.301
 Add stand for the next one.
 
-00:02:05.131 --> 00:02:11.370
+00:02:11.501 --> 00:02:17.740
 The bottom shows the totals. Tap Create the game, or Save changes on a game you opened.
 
-00:02:12.220 --> 00:02:15.954
+00:02:18.590 --> 00:02:22.324
 Saved. It tells you how many positions and seats were created.
 
-00:02:16.154 --> 00:02:21.950
+00:02:22.524 --> 00:02:28.320
 The game stays open, so you can keep editing. Sign-up opens at the time you set.
 
-00:02:22.800 --> 00:02:29.270
+00:02:29.170 --> 00:02:35.640
 Editing a game people already signed up for: here, SE Permit was cut to one, then saved.
 
-00:02:30.120 --> 00:02:39.230
+00:02:36.490 --> 00:02:45.600
 The Hub won't strand anyone. A position can grow, but it can't go below the people on it. The name and date can't change once anyone signs up.
 
-00:02:39.430 --> 00:02:46.890
+00:02:45.800 --> 00:02:53.260
 New times are saved and the people on those shifts get one update email. Send updates now sends it right away.
 
-00:02:47.740 --> 00:02:59.460
+00:02:54.110 --> 00:03:05.830
 Delete this game works only before anyone signs up, and it takes a second tap. To call off a game people signed up for, use Cancel a stand or game. That's part fifteen.
 
-00:03:00.310 --> 00:03:06.170
+00:03:06.680 --> 00:03:12.540
 On a Hub game's roster, Edit stands and times opens this same form for that game.
