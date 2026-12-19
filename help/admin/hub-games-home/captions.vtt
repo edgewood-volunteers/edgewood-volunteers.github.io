@@ -1,34 +1,28 @@
 WEBVTT
 
-00:00:00.550 --> 00:00:08.200
-Part twenty-two: Hub games, on the admin home. Every upcoming Hub game, how full it is, and what you can do with it.
+00:00:00.550 --> 00:00:07.660
+Part twenty-two: Hub games. Every upcoming Hub game on the admin home, and how to lock one by hand.
 
-00:00:09.050 --> 00:00:13.573
+00:00:08.510 --> 00:00:13.033
 At the top: how many games, how many open spots, and how many need help.
 
-00:00:13.773 --> 00:00:19.214
-Each game shows Closed, Open with when it closes, or Opens with when sign-up opens.
+00:00:13.233 --> 00:00:26.674
+Each game shows Closed, Open with when it closes, or Opens with when sign-up opens. Then Stand leads, Permit and Non-permit, filled out of total. Green is full, yellow is at least half, red is under half.
 
-00:00:19.414 --> 00:00:31.361
-Stand leads, Permit and Non-permit, filled out of total. Green is full, yellow is at least half, red is under half. Under that, each stand's fill. A game that needs help jumps right out.
+00:00:26.874 --> 00:00:28.944
+Full means every spot is filled.
 
-00:00:31.561 --> 00:00:37.514
-Manage edits the game. That's part ten. Roster opens its roster. Parts five and six.
+00:00:29.144 --> 00:00:32.473
+Tap a game to open its screen. Parts five and six.
 
-00:00:37.714 --> 00:00:43.325
-Rename a stand renames one right here. You can do it on the roster too. That's part twenty-three.
+00:00:32.673 --> 00:00:36.350
+Plus Add game makes a new game. That's part ten.
 
-00:00:43.525 --> 00:00:46.120
-Plus Add game makes a new game.
+00:00:37.200 --> 00:00:45.137
+On the game's screen, the Sign-up pull-down locks or unlocks it by hand. Pick Lock now. That needs a Manager or Full admin.
 
-00:00:46.970 --> 00:00:54.210
-To lock or unlock a game by hand, tap Lock, then tap again. That needs a Manager or Full admin.
-
-00:00:55.060 --> 00:00:56.959
-Done. It's logged with your name.
-
-00:00:57.159 --> 00:01:02.685
+00:00:45.337 --> 00:00:50.863
 Closed means nobody can sign up or drop it themselves. Hand-offs and admins still work.
 
-00:01:02.885 --> 00:01:07.670
-Back to auto puts the game back on its normal open and lock times.
+00:00:51.063 --> 00:00:56.850
+It's logged with your name. Pick Auto to put it back on its normal open and lock times.
