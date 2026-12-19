@@ -1092,6 +1092,10 @@
         o += '<div>' + esc(x.start || '') + (x.end ? '–' + esc(x.end) : '') + '</div>';
         if (x.spot) o += '<div>Your location: <b>' + esc(x.spot) + '</b></div>';   // Dec 10 (75)
         o += '<div id="xann">' + annHtml(x.ann, x.sann) + '</div>';   // Dec 16 (78): special announcements (the crew load refreshes them)
+        // Dec 18 (Nick): add this shift to a calendar. Google's link works on phones; iPhone / Mac / Outlook subscribes to all their shifts (updates on its own).
+        if (x.gcal) o += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><a class="btn sm" style="margin-top:0" href="' + esc(x.gcal) + '" target="_blank" rel="noopener">' + ICON.cal + 'Add to Google Calendar</a>' +
+          (sh.cal && sh.cal.webcal ? '<a class="btn sm" style="margin-top:0" href="' + esc(sh.cal.webcal) + '">' + ICON.cal + 'iPhone / Mac / Outlook</a>' : '') + '</div>' +
+          (x.req ? '<div class="small muted">Adds the time you\'re on now. If your time request is approved, change the event (iPhone / Mac / Outlook updates on its own).</div>' : '');
         if (x.youCoLead) o += '<div class="small">You\'re the <b>co-lead</b>: same access as the stand lead' + (x.lead ? ' (' + esc(x.lead) + ')' : '') + '.</div>';
         else if (x.youLead) o += '<div class="small">You\'re the stand lead.' + (x.coLead ? ' Co-lead: ' + esc(x.coLead) + '.' : '') + '</div>';
         else if (x.lead) o += '<div class="small">Stand lead: ' + esc(x.lead) + (x.leadPhone ? ' · <a href="' + telLink(x.leadPhone) + '">Call</a> · <a href="' + telLink(x.leadPhone, 'sms', hiText(x.lead, meName(d), ', on your ' + (x.stand || 'stand') + ' crew for ' + (x.date || 'the game'))) + '">Text</a>' : x.phoneLater ? ' <span class="muted">(call/text show closer to the shift)</span>' : '') + '</div>';
@@ -3242,7 +3246,15 @@
       bSms(Object.keys(ph).slice(0, groupMax()), body);
     });
   }
-  var ROSTER_SWAP = null;
+  var ROSTER_SWAP = null, ROSTER_PANEL = null;
+  /** Dec 19 (QA): an open roster panel (Move, Add, Time, Hand off, Remove, Rename, Split, Swap) closes on phone Back. */
+  function rosterPanel() {
+    if (ROSTER_PANEL && window.__hubSheet === ROSTER_PANEL) return;
+    var src = ROSTER.src, date = ROSTER.date;
+    ROSTER_PANEL = function () { ROSTER_PANEL = null; ROSTER_SWAP = null; state.keepY = window.scrollY; adminRoster(src, date); };
+    sheetOpen(ROSTER_PANEL);
+  }
+  function rosterPanelDone() { if (ROSTER_PANEL && window.__hubSheet === ROSTER_PANEL && !ROSTER_SWAP) { var f = ROSTER_PANEL; ROSTER_PANEL = null; sheetDone(f); } }
   /** Dec 19 (Nick): the roster is the one screen for a game: rename, remove and add stands, and swap two people, right here. */
   function rosterStandTools(r, src, date) {
     var back = function (msg) { homeC(true); state.keepY = window.scrollY; adminRoster(src, date, msg); };
@@ -3250,6 +3262,7 @@
     on('.rsren', 'click', function () {
       var code = this.getAttribute('data-code'), box = document.getElementById('rsbox-' + code), numbered = /^S\d{4,5}$/i.test(code);
       if (box.innerHTML) { box.innerHTML = ''; return; }
+      rosterPanel();
       box.innerHTML = '<div style="display:flex;gap:6px;margin:6px 0"><input class="rsn" maxlength="' + (numbered ? 24 : 6) + '" value="' + esc(window.hubStandName ? window.hubStandName(code) : code) + '" style="flex:1;font-size:16px;margin:0"><button class="btn sm primary rsgo" style="width:auto">Save name</button></div>' +
         '<p class="small muted rsm" style="margin:0">Only the name changes. Everyone keeps their spot and gets a short email; a text-the-crew button shows up after.</p>';
       var inp = box.querySelector('.rsn'); inp.focus(); inp.select();
@@ -3264,6 +3277,7 @@
       var code = this.getAttribute('data-code'), box = document.getElementById('rsbox-' + code), nm = window.hubStandName ? window.hubStandName(code) : code, n = 0;
       r.stands.forEach(function (st) { if (st.code === code) st.positions.forEach(function (p) { n += p.people.length; }); });
       if (box.innerHTML) { box.innerHTML = ''; return; }
+      rosterPanel();
       // Dec 19 (Nick): remove always leaves an undo. The stand stays in the list, marked removed, with "Undo: put it back".
       box.innerHTML = '<div style="border:1px solid #fecaca;background:#fef2f2;color:#1f2937;border-radius:10px;padding:8px;margin:6px 0">' +
         '<b>Remove ' + esc(nm) + '?</b> ' + (n ? n + ' still on it. Best fit moves them to open spots on other stands (same position first, they get one email each), or cancel their spots.' : 'Nobody is on it.') + ' You can <b>Undo</b>.' +
@@ -3318,18 +3332,28 @@
       var key = this.getAttribute('data-key'), name = this.getAttribute('data-name');
       if (!ROSTER_SWAP || ROSTER_SWAP.src !== src || ROSTER_SWAP.date !== date || ROSTER_SWAP.key === key) {
         ROSTER_SWAP = ROSTER_SWAP && ROSTER_SWAP.key === key ? null : { key: key, name: name, src: src, date: date };
+        if (ROSTER_SWAP) rosterPanel();
         var y = window.scrollY; adminRoster(src, date); setTimeout(function () { window.scrollTo(0, y); }, 60); return;
       }
       var a = ROSTER_SWAP, b = this; b.disabled = true; b.textContent = 'Swapping…';
-      call('adminHubDo', adminReq({ op: 'swap', key: a.key, key2: key })).then(function (x) { ROSTER_SWAP = null; back(x.text + ' Each gets a short email.'); })
-        .catch(function (e) { b.disabled = false; b.textContent = 'Swap'; fail(e, document.getElementById('rswmsg')); var m = document.getElementById('rswmsg'); if (m) m.scrollIntoView({ block: 'center' }); });
+      var doSwap = function (reason, btn, label) {
+        call('adminHubDo', adminReq({ op: 'swap', key: a.key, key2: key, reason: reason || '' })).then(function (x) { ROSTER_SWAP = null; back(x.text + ' Each gets a short email.'); })
+          .catch(function (e) {
+            btn.disabled = false; btn.textContent = label; fail(e, document.getElementById('rswmsg')); var m = document.getElementById('rswmsg'); if (m) m.scrollIntoView({ block: 'center' });
+            if (/type a reason/i.test(e.message)) {   // Dec 19 (QA): paperwork missing: same reason box as Move, then retry the swap
+              document.getElementById('rswr').style.display = ''; var ri = document.getElementById('rswreason'); ri.focus();
+              document.getElementById('rswgo').onclick = function () { var g = this, v = ri.value.trim(); if (v.length < 3) { ri.focus(); return; } g.disabled = true; g.textContent = 'Swapping…'; doSwap(v, g, 'Swap anyway'); };
+            }
+          });
+      };
+      doSwap('', b, 'Swap');
     });
   }
   function adminRoster(src, date, flash) {
     adminUrl({ hub: src, d: date });
     state.page = 'Portal admin roster'; spinner('Loading roster…');
     memoCall('adminHubRoster', adminReq({ src: src, date: date }), src + '|' + date).then(function (r) {
-      ROSTER = r;
+      ROSTER = r; rosterPanelDone();   // a fresh roster = any panel is closed; drop its Back entry
       var o = adminBar() + '<div class="card"><div class="row"><button class="btn sm" id="rback">← Back</button><b>' + esc(r.name) + ' · ' + esc(r.day) + '</b>' + (adminLevel() >= 2 ? '<button class="btn sm primary" id="rboard">Stand board</button>' : '') + '<span class="small muted">' +
         ({ open: 'Open', locked: 'Locked', notyet: 'Not open yet' }[r.state] || r.state) + '</span></div>' + (r.lockLabel ? '<p class="small muted">Sign-up closes ' + esc(r.lockLabel) + '</p>' : '') + '<p class="small muted" style="margin:6px 0 0">Kept 2 minutes. <a href="#" class="memore">Refresh now</a></p>' +
         (flash ? '<p class="ok" style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<div id="act"></div></div>';
@@ -3343,7 +3367,8 @@
         '<label class="small">Lead<select id="raddl"><option>1</option><option>0</option></select></label><label class="small">Permit<input id="raddp" type="number" min="0" max="20" value="2" style="width:4em"></label>' +
         '<label class="small">Non-permit<input id="raddnp" type="number" min="0" max="20" value="3" style="width:4em"></label><button class="btn sm primary" id="raddgo" style="width:auto">Add stand</button></div>' +
         '<p class="small muted" id="raddmsg" style="margin:4px 0 0">Opens for sign-up right away. Then Move people in.</p></div>';
-      if (ROSTER_SWAP && ROSTER_SWAP.src === src && ROSTER_SWAP.date === date) o += '<div class="card" style="border:2px solid #2563eb;background:#eff6ff;position:sticky;top:0;z-index:5"><b>Swapping ' + esc(ROSTER_SWAP.name) + '</b> · tap <b>Swap</b> on the person to trade places with. <button class="btn sm" id="rswx" style="width:auto">Cancel</button><p class="err" id="rswmsg"></p></div>';
+      if (ROSTER_SWAP && ROSTER_SWAP.src === src && ROSTER_SWAP.date === date) o += '<div class="card" style="border:2px solid #2563eb;background:#eff6ff;position:sticky;top:0;z-index:5"><b>Swapping ' + esc(ROSTER_SWAP.name) + '</b> · tap <b>Swap</b> on the person to trade places with. <button class="btn sm" id="rswx" style="width:auto">Cancel</button><p class="err" id="rswmsg"></p>' +
+        '<div id="rswr" style="display:none"><input id="rswreason" maxlength="200" placeholder="Reason (logged), like: paperwork coming Monday, OK\'d by Nick" style="width:100%;box-sizing:border-box;margin:4px 0;font-size:16px"><button class="btn sm primary" id="rswgo" style="width:auto">Swap anyway</button></div></div>';
       r.stands.forEach(function (st) {
         var sn = rc.byStand[st.code] || [];
         o += '<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + esc(st.code) + (st.canceled ? ' <span class="err">canceled' + (st.why ? ': ' + esc(st.why) : '') + '</span>' : '') +
@@ -3394,7 +3419,12 @@
         on('#redit', 'click', function () { adminManage(src.replace(/^hub:\s*/i, ''), date); });
       }
       wireReach(rc, r);
-      on('.rop', 'click', function () { adminAct(this.getAttribute('data-op'), this.getAttribute('data-key'), this.getAttribute('data-name'), this.getAttribute('data-task')); });
+      on('.rop', 'click', function () {
+        // Dec 19 (Nick): the panel opens right under this person (not at the top), so you stay in place; Back closes it.
+        var act = document.getElementById('act'), row = this.closest('.hrow') || (this.closest('.rsrow') || this.parentNode);
+        if (act && row && row.parentNode) row.parentNode.insertBefore(act, row.nextSibling);
+        rosterPanel();
+        adminAct(this.getAttribute('data-op'), this.getAttribute('data-key'), this.getAttribute('data-name'), this.getAttribute('data-task')); });
       rosterStandTools(r, src, date);
       var rdo = function (b, body, busy, say) {   // Dec 2: co-lead + time requests. say = the message to show instead of the server's
         b.disabled = true; var t0 = b.textContent; if (busy) b.textContent = busy;
@@ -3436,6 +3466,7 @@
       });
       on('.rsplit', 'click', function () {
         var c = this.getAttribute('data-code'), st = r.stands.filter(function (x) { return x.code === c; })[0]; if (!st) return;
+        rosterPanel();
         rosterSplit(st, function (b, spots, need, say) { rdo(b, { op: 'spots', src: ROSTER.src, date: ROSTER.date, code: c, spots: spots, need: need }, 'Saving…', say); });
         var bx = document.getElementById('sped-' + c); if (bx && bx.innerHTML) { var f = bx.querySelector('.spn'); if (f) f.focus(); }
       });
@@ -3460,7 +3491,7 @@
       '<input id="trsn" placeholder="Why (e.g. can\'t get there until 5:30, OK\'d by Nick). Logged.">' +
       '<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn primary sm" id="tgo">Save time</button>' + (x.custom ? '<button class="btn sm" id="tclr">Back to ' + esc(p.time) + '</button>' : '') + '<button class="btn sm" id="tno">Cancel</button></div>' +
       '<p class="err" id="tmsg" style="color:#b91c1c"></p><p class="small" style="color:#4b5563">Stamped "Admin – ' + esc((adminSess() || {}).name || 'you') + '", logged, and emailed to ' + esc(name.split(' ')[0]) + '.</p></div>';
-    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     var $ = function (id) { return document.getElementById(id); };
     $('tno').onclick = function () { box.innerHTML = ''; };
     var send = function (b, body) {
@@ -3491,7 +3522,7 @@
     html += '<input id="anote" placeholder="Note (optional, goes in the log' + (op === 'remove' ? ' and their email' : '') + ')">' +
       '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary sm" id="ago">' + esc({ remove: 'Remove', move: 'Move', hand: 'Hand off', add: 'Add' }[op]) + '</button><button class="btn sm" id="ano">Cancel</button></div>' +
       '<p class="err" id="amsg"></p><p class="small muted">Stamped "Admin – ' + esc((adminSess() || {}).name || 'you') + '", logged, and emailed to the people affected.</p></div>';
-    box.innerHTML = html; box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.innerHTML = html; box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     var $ = function (id) { return document.getElementById(id); };
     $('ano').onclick = function () { box.innerHTML = ''; };
     if (needPerson) {
