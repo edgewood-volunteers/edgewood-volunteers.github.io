@@ -139,7 +139,11 @@
       H + '[style*="background:#fff6f3"]{background:#2A1416 !important;border-color:#7F1D1D !important}',
       H + '[style*="background:#FEF3C7"],' + H + '[style*="background:#fef3c7"]{background:#3A2E0A !important;color:#FCD98A !important}',
       // Dec 2 (Nick's screenshot): lead crew page, time requests card (#fffbeb) stayed cream with light text; co-lead hint (#4b5563) was gray on brown
-      H + '[style*="background:#fffbeb"]{background:#2A220C !important;color:#F1E3B8 !important;border-color:#7A5B0F !important}' + H + '[style*="border-top:1px solid #fde68a"]{border-color:#7A5B0F !important}',
+      H + '[style*="background:#fffbeb"]{background:#2A220C !important;color:#F1E3B8 !important;border-color:#7A5B0F !important}' +
+      H + '[style*="background:#f0f9ff"]{background:#0F1E3A !important;color:#BFDBFE !important;border-color:#1D4ED8 !important}' +
+      H + '.stgbar{background:#0F1E3A !important;color:#BFDBFE !important;border-color:#3B82F6 !important}' + H + '.stgbar .muted,' + H + '.stgbar .small{color:#BFDBFE !important}' + H + '.spmath{background:#0B1220 !important;color:#E5E7EB !important}' +   // Dec 19: roster tags bar + split math (class, since a style change re-serializes the attribute)
+      H + '[style*="background:#fef2f2"]{background:#2A1416 !important;color:#FECACA !important;border-color:#7F1D1D !important}' + H + '[style*="background:#eff6ff"]{background:#0F1E3A !important;color:#BFDBFE !important;border-color:#1D4ED8 !important}' +
+      H + '[style*="background:#ecfdf5"]{background:#0C2A1E !important;color:#BBF7D0 !important;border-color:#166534 !important}' + H + '[style*="background:#ecfdf5"] b{color:#86EFAC !important}' +   // Dec 19: roster remove box, swap banner, board send card + H + '[style*="border-top:1px solid #fde68a"]{border-color:#7A5B0F !important}',
       H + '[style*="color:#4b5563"]{color:#CBD5E1 !important}',
       H + '[style*="#e5e7eb"],' + H + '[style*="#e2e8f0"],' + H + '[style*="#e6ebf1"],' + H + '[style*="#eef2f6"],' + H + '[style*="#d6dde6"],' + H + '[style*="#c7d2fe"],' + H + '[style*="#e0b4a8"]{border-color:#2B3A55 !important}',
       H + '[style*="color:#b45309"],' + H + '[style*="color:#B45309"]{color:#FBBF24 !important}' + H + '[style*="color:#15803d"],' + H + '[style*="color:#1e7e34"]{color:#4ADE80 !important}',
@@ -861,7 +865,7 @@
         '<div><div class="ev">' + esc(next.event || next.date) + '</div><div class="ev-sub">' + esc(nd ? next.date : '') + (nd && next.stand ? ' · ' : '') + esc(next.stand || '') + '</div>' +
         (next.start ? '<div class="ev-sub">' + esc(next.start) + (next.end ? ' – ' + esc(next.end) : '') + '</div>' : '') + '</div></div>';
       out += annHtml(next.ann, next.sann) + ticketHtml(next);   // Dec 16 (78): ticket stub / no ticket line, Parking info pill
-      if (next.spot) out += '<div class="note" style="background:#e0f2fe;color:#0c4a6e;border-radius:8px;padding:8px 10px;margin-top:8px">Your spot: <b>' + esc(next.spot) + '</b></div>';   // Dec 10: spot within the stand (75)
+      if (next.spot) out += '<div class="note" style="background:#e0f2fe;color:#0c4a6e;border-radius:8px;padding:8px 10px;margin-top:8px">Your location: <b>' + esc(next.spot) + '</b></div>';   // Dec 10: spot within the stand (75)
       if (next.moved) out += '<div class="note" style="background:#fef3c7;color:#7c2d12;border-radius:8px;padding:8px 10px;margin-top:8px"><b>Stand moved:</b> was ' + esc(next.moved.from) + ', now <b>' + esc(next.moved.to) + '</b>. Same shift, just report to ' + esc(next.moved.to) + '.</div>';   // Dec 2: stand renamed (59)
       if (next.youLead) out += '<div class="lead"><span><b>' + (next.youCoLead ? 'You\'re the co-lead' + (next.lead ? ' with ' + esc(next.lead) : '') + '.' : 'You\'re the stand lead.') + '</b>' + fillHtml(next.fill) + '</span></div>';
       else if (next.lead) {
@@ -1087,7 +1091,7 @@
       var x = i.x, o = '<div class="card inner"><b>' + esc(x.date) + (x.event ? ' · ' + esc(x.event) : '') + '</b><div>' + esc(x.stand) + '</div>';
       if (i.up) {
         o += '<div>' + esc(x.start || '') + (x.end ? '–' + esc(x.end) : '') + '</div>';
-        if (x.spot) o += '<div>Your spot: <b>' + esc(x.spot) + '</b></div>';   // Dec 10 (75)
+        if (x.spot) o += '<div>Your location: <b>' + esc(x.spot) + '</b></div>';   // Dec 10 (75)
         o += '<div id="xann">' + annHtml(x.ann, x.sann) + '</div>';   // Dec 16 (78): special announcements (the crew load refreshes them)
         // Dec 18 (Nick): add this shift to a calendar. Google's link works on phones; iPhone / Mac / Outlook subscribes to all their shifts (updates on its own).
         if (x.gcal) o += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><a class="btn sm" style="margin-top:0" href="' + esc(x.gcal) + '" target="_blank" rel="noopener">' + ICON.cal + 'Add to Google Calendar</a>' +
@@ -1207,6 +1211,18 @@
           '<textarea id="annt" maxlength="1000" rows="3" placeholder="Blank = none. Example: Meet at Gate 4 at 5:15." style="width:100%;box-sizing:border-box;margin:4px 0 0">' + esc(r.sann || '') + '</textarea>' +
           '<div style="display:flex;gap:6px;align-items:center"><button class="btn sm" id="anngo">Save announcement</button><span class="small" id="annmsg"></span></div>' +
           '<p class="small" style="margin:4px 0 0;color:#4b5563">Your crew sees it at the top of their next shift and on this page.</p></div>';
+        // Dec 19 (Nick): split stands. The lead picks each person's location on game day and can add one on the spot
+        // (Levy: "2 people to the portable"). No location = at the stand itself, so leaving it blank is fine.
+        var locs = r.locs || [];
+        o += '<div style="border:1px solid #7dd3fc;background:#f0f9ff;border-radius:10px;padding:8px 10px;margin:8px 0"><label class="small" style="font-weight:bold;color:#0369a1">📍 LOCATIONS</label>' +
+          '<p class="small" style="margin:2px 0 6px;color:#0c4a6e">' + (locs.length ? 'Tonight this stand works in: ' + locs.map(function (t) { var ld = r.crew.filter(function (c) { return (c.lead || c.colead) && c.spot === t; }).map(function (c) { return c.name; }); var nd = (r.locNeed || {})[t], ndt = nd ? ['L', 'P', 'N'].filter(function (y) { return nd[y]; }).map(function (y) { return nd[y] + ' ' + { L: 'lead', P: 'Permit', N: 'Non-permit' }[y]; }).join(', ') : ''; return '<b>' + esc(t) + '</b>' + (ndt ? ' needs ' + esc(ndt) : '') + (ld.length ? ' (lead: ' + esc(ld.join(', ')) + ')' : ''); }).join(' · ') + '. Pick a location under each person below. Blank = at the stand. A lead or co-lead with a location runs that spot.' : 'One place tonight? Nothing to do here. If you\'re asked to send people somewhere else (like a portable), add it here.') + '</p>' +
+          (locs.length && r.crew.some(function (c) { return c.key && !c.spot; }) ? '<button class="btn sm" id="locbest" style="margin-right:6px">✦ Best fit</button>' : '') +
+          '<button class="btn sm" id="locadd">＋ Add a location</button><div id="locbox" style="display:none;margin-top:6px">' +
+          '<input id="locname" maxlength="40" placeholder="Location name, like Portable 7" style="width:100%;box-sizing:border-box;margin:0 0 6px">' +
+          '<div class="small" style="font-weight:bold;margin-bottom:2px">Who goes there? (tick them, or skip and pick later)</div>' +
+          r.crew.filter(function (c) { return c.key; }).map(function (c) { return '<label class="small" style="display:block;padding:3px 0"><input type="checkbox" class="locwho" value="' + esc(c.key) + '" style="width:auto;margin:0 6px 0 0">' + esc(c.name) + (c.spot ? ' <span class="muted">(now ' + esc(c.spot) + ')</span>' : '') + '</label>'; }).join('') +
+          '<div style="display:flex;gap:6px;margin-top:6px"><button class="btn primary sm" id="locgo">Add location</button><button class="btn sm" id="loccx">Cancel</button></div></div>' +
+          '<p class="small" id="locmsg" style="margin:4px 0 0"></p></div>';
         var reqs = r.crew.filter(function (c) { return c.req && !c.me; });
         if (reqs.length) o += '<div style="border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:8px 10px;margin:8px 0"><b>Time requests (' + reqs.length + ')</b>' + reqs.map(function (c) {
           return '<div style="border-top:1px solid #fde68a;padding:6px 0"><b>' + esc(c.name) + '</b> <span class="small muted">· ' + esc(c.pos) + '</span><div class="small">Asked for <b>' + esc(c.req) + '</b> instead of ' + esc(c.time) + (c.reqNote ? ': “' + esc(c.reqNote) + '”' : '') + '</div>' +
@@ -1218,7 +1234,7 @@
           (c.missing && c.missing.length && !(c.permitSpot && c.missing.every(function (m) { return /permit|alcohol/i.test(m); })) ? ' <span class="err small">missing: ' + esc(c.missing.join(', ')) + '</span>' : '') : '';
         o += '<div class="hrow"' + (r.lead && c.atc && !c.permitSpot && !c.lead ? ' style="border-left:4px solid #16a34a;padding-left:8px"' : '') + '><span><b>' + esc(c.name) + '</b>' + (c.me ? ' <span class="small muted">(you)</span>' : '') + (c.lead ? ' <span class="small muted">· lead</span>' : '') + (c.colead ? ' <span class="small" style="color:#b45309;font-weight:bold">· co-lead</span>' : '') + (r.lead && c.minor ? ' <span class="small muted">(minor)</span>' : '') + (r.lead ? atcBadge(c) : '') + tag +
           (r.lead && c.atc && !c.permitSpot && !c.lead ? '<div class="small" style="color:#16a34a;font-weight:bold">Has a permit · could work a Permit spot</div>' : '') +   // Dec 8 (Nick)
-          '<div class="small muted">' + (c.spot ? '<b style="color:#0c4a6e">' + esc(c.spot) + '</b> · ' : '') + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div></span>' +
+          '<div class="small muted">' + (c.spot ? '<b style="color:#0c4a6e">' + esc(c.spot) + '</b> · ' : '') + esc(c.pos) + ' · ' + esc(c.time) + (c.custom ? ' (custom)' : '') + (c.spots > 1 ? ' · ' + c.spots + ' spots' : '') + '</div>' + crLocSel(r, c) + '</span>' +
           (r.lead && !c.me && c.phone ? '<span class="acts" style="display:flex;gap:4px;align-self:center;flex-shrink:0"><a class="btn sm" style="height:auto" href="' + telLink(c.phone) + '">Call</a><a class="btn sm" href="' + telLink(c.phone, 'sms', hiText(c.first + (c.parent ? '\'s parent' : ''), r.me, ', your stand lead for ' + r.stand + ' on ' + r.date)) + '" style="height:auto">Text</a></span>' : '') + '</div>';
       });
       // Dec 2 (Nick): open spots on the stand, so the crew can see what's left; leads can send an invite to fill one.
@@ -1288,6 +1304,35 @@
         call('myCoLead', rq({ key: myKey, target: cs.value })).then(function (x) { document.getElementById('comsg').innerHTML = '<span style="color:#1e7e34;font-weight:bold">' + esc(x.text) + '</span>'; setTimeout(reload, 1200); })
           .catch(function (e) { cg.disabled = false; cg.textContent = 'Save'; document.getElementById('comsg').textContent = e.message; });
       };
+      on('.crloc', 'change', function () {
+        var sel = this, ok = sel.parentNode.querySelector('.crlocok'); sel.disabled = true; ok.textContent = 'Saving…'; ok.style.color = '';
+        call('myLocation', rq({ key: myKey, target: sel.getAttribute('data-k'), spot: sel.value })).then(function () { sel.disabled = false; sel.setAttribute('data-was', sel.value); ok.textContent = '✓ Saved'; ok.style.color = '#1e7e34';
+          var sp = sel.closest('.hrow'), ml = sp && sp.querySelector('div.small.muted'), bb = ml && ml.querySelector('b'), v = sel.value;   // Dec 19 (QA): the line under the name follows the pick
+          if (ml) { if (bb && bb.nextSibling && bb.nextSibling.nodeType === 3) bb.nextSibling.textContent = bb.nextSibling.textContent.replace(/^ · /, ''); if (bb) bb.remove(); if (v) ml.insertAdjacentHTML('afterbegin', '<b style="color:#0c4a6e">' + esc(v) + '</b> · '); } })
+          .catch(function (e) { sel.disabled = false; sel.value = sel.getAttribute('data-was'); ok.textContent = e.message; ok.style.color = '#b91c1c'; });
+      });
+      on('#locbest', 'click', function () {
+        var b = this, m = document.getElementById('locmsg'), plan = locBestFit(r.locs || [], r.locNeed || {}, r.crew.filter(function (c) { return c.key; }).map(function (c) { return { key: c.key, t: c.lead ? 'L' : c.permitSpot ? 'P' : 'N', spot: c.spot || '' }; })), i = 0;
+        if (!plan.length) return; b.disabled = true;
+        var next = function () {
+          if (i >= plan.length) { m.innerHTML = '<span style="color:#1e7e34;font-weight:bold">Placed ' + plan.length + '. Change anyone with the Location under their name.</span>'; return setTimeout(reload, 1000); }
+          b.textContent = 'Placing ' + (i + 1) + ' of ' + plan.length + '…';
+          call('myLocation', rq({ key: myKey, target: plan[i].key, spot: plan[i].spot })).then(function () { i++; next(); })
+            .catch(function (e) { b.disabled = false; b.textContent = '✦ Best fit'; m.textContent = e.message; m.style.color = '#b91c1c'; });
+        };
+        next();
+      });
+      var locClose = function () { var lb = document.getElementById('locbox'), la = document.getElementById('locadd'); if (lb) lb.style.display = 'none'; if (la) la.style.display = ''; };   // Dec 19 (QA): Back closes it
+      on('#locadd', 'click', function () { this.style.display = 'none'; document.getElementById('locbox').style.display = ''; document.getElementById('locname').focus(); sheetOpen(locClose); });
+      on('#loccx', 'click', function () { locClose(); sheetDone(locClose); });
+      on('#locgo', 'click', function () {
+        var b = this, nm = document.getElementById('locname').value.trim(), m = document.getElementById('locmsg');
+        if (!nm) { m.textContent = 'Type the location name first.'; m.style.color = '#b91c1c'; return; }
+        var ks = [].slice.call(document.querySelectorAll('.locwho:checked')).map(function (x) { return x.value; });
+        b.disabled = true; b.textContent = 'Adding…';
+        call('myLocation', rq({ key: myKey, add: nm, targets: ks })).then(function (x) { sheetDone(locClose); m.innerHTML = '<span style="color:#1e7e34;font-weight:bold">' + esc(x.text) + '</span>'; setTimeout(reload, 1000); })
+          .catch(function (e) { b.disabled = false; b.textContent = 'Add location'; m.textContent = e.message; m.style.color = '#b91c1c'; });
+      });
       on('.treq', 'click', function () {
         var b = this, yes = b.getAttribute('data-a') === '1', note = '';   // declining twice-tap; they're told to talk to the lead
         if (!yes && b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Tap again to decline'; b.style.background = '#b91c1c'; b.style.color = '#fff'; return; }
@@ -1396,6 +1441,7 @@
       var t0 = qs.get('tool'), T0 = { home: adminToolsHome, review: toolReview, family: toolFamily, cancel: toolCancel, sheets: toolSheets, logs: toolLogs, noshows: toolNoShows, walkin: toolWalkIn, offhours: function () { toolOffHours(); }, health: toolHealth, perms: toolPerms, glance: toolGlance, stats: function () { toolStats(0); }, top: function () { toolTop(0, qs.get('by') === 'events' ? 'events' : 'hours'); } };
       if (t0 && T0[t0]) return T0[t0]();
       if (qs.get('ms')) { state.canManage = adminLevel() >= 3; return adminManage(qs.get('ev') || '', d0); }
+      if (qs.get('board') && d0) return adminBoard(qs.get('board'), d0);   // Dec 18 (81): Stand board
       if (r0 && d0) return adminRoster(r0, d0);
       if (s0 && d0) return adminSuRoster(s0, d0);
       if (qs.get('day')) return adminDay(qs.get('day') === 'today' ? todayIso() : qs.get('day'));
@@ -1499,9 +1545,11 @@
     h(adminBar() + '<div class="cols"><div class="card"><h2>Find a volunteer</h2><p class="small muted">Look someone up by name, email, or phone number.</p><button class="btn primary" id="gofind">Find a volunteer</button>' +
       '<p class="small muted" style="margin-top:10px">Lists below are kept for 2 minutes so this page comes back fast. <a href="#" id="homerefresh">Refresh now</a></p></div>' +
       '<div class="card"><h2>Stands (last 3 days)</h2><div id="stands"><div class="spin"></div></div></div>' +
-      '<div class="card wide"><h2>Hub games</h2><p class="small muted">Rosters: move, remove, add or hand off. Every change is stamped and logged.</p><div id="hubgames"><div class="spin"></div></div></div>' +
+      '<div class="card" id="statscard"><h2>Stats</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="hstats">Hub stats</button><button class="btn" id="htop">Top volunteers</button></div></div>' +   // Dec 19 (Nick): stats tile, nested under Stands
+      '<div class="card wide"><div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;flex:1">Hub games</h2><span id="hgadd"></span></div><p class="small muted">Every change is stamped and logged.</p><div id="hubgames"><div class="spin"></div></div></div>' +
       '<div class="card wide"><h2>SignUp.com games</h2><p class="small muted">Who is working each stand, with group-text buttons. Changes still happen on SignUp.com.</p><div id="sugames"><div class="spin"></div></div></div></div>' + footer());
     wireAdminBar();
+    (function () { var sc = document.getElementById('statscard'), sd = document.getElementById('stands'), st = sd && sd.closest('.card'); if (sc && st && st.nextSibling !== sc) st.parentNode.insertBefore(sc, st.nextSibling); })();   // always in the Stands column
     on('#gofind', 'click', function () { adminFind(); });
     // Nov 21 (Nick): Game day gets its own card at the top of admin home (not inside Find a volunteer)
     var gf = document.getElementById('gofind'), gc = gf && gf.closest('.card');
@@ -1513,6 +1561,7 @@
       on('#goday', 'click', function () { adminDay(todayIso()); });
     }
     on('#homerefresh', 'click', function (e) { e.preventDefault(); homeC(true); window.__hubPend = {}; adminSearch(); });
+    on('#hstats', 'click', function () { toolStats(0); }); on('#htop', 'click', function () { toolTop(0, 'hours'); });
     adminHubList();
     adminSuList();
     homeCall('adminStands').then(function (r) {
@@ -1540,7 +1589,7 @@
   function twoTap(btn, label, go) {
     if (btn.getAttribute('data-arm')) { btn.removeAttribute('data-arm'); btn.textContent = btn.getAttribute('data-was'); go(); return; }
     btn.setAttribute('data-arm', '1'); btn.setAttribute('data-was', btn.textContent); btn.textContent = label;
-    setTimeout(function () { if (btn.getAttribute('data-arm')) { btn.removeAttribute('data-arm'); btn.textContent = btn.getAttribute('data-was'); } }, 5000);
+    setTimeout(function () { if (btn.getAttribute('data-arm')) { btn.removeAttribute('data-arm'); btn.textContent = btn.getAttribute('data-was'); } }, 10000);   // Dec 19 (QA): 10 s, slow readers
   }
   /** Nov 14 (Nick): Hub tools is its own screen, opened from the "Hub tools" pill in the admin bar. */
   function adminToolsHome() {
@@ -2104,8 +2153,8 @@
       MS = { data: r, orig: null }; msCss();
       var lockO = (r.lockOpts || []).map(function (h) { return '<option value="' + h + '">' + (h ? h + ' hours before start' : 'No lock') + '</option>'; }).join('');
       h(adminBar() + '<div class="card"><div class="row"><button class="btn sm" id="msback">← Back</button><b>Manage stands</b><span></span></div>' +
-        '<p class="small muted">Create a Hub game and its stands, or open one to change it. Every save is logged with your name.</p>' +
-        '<select id="msgames"></select><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="msnew" style="width:auto">+ New game</button>' +
+        '<p class="small muted">To change a game, use its Manage button on the admin home. Every save is logged with your name.</p>' +
+        '<select id="msgames" style="display:none"></select><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="msnew" style="width:auto">+ New game</button>' +
         '<select id="msgt" style="flex:1;min-width:180px;margin:0"></select><button class="btn sm" id="mscopy" style="display:none;width:auto">Copy this game</button></div>' +
         '<p id="msmode" style="font-weight:700;color:#0b2545;margin:12px 0 0"></p><p class="ok" id="msflash" style="font-weight:700"></p></div>' +
         '<div class="card"><h2>The game</h2><label class="mslab">Event name<input id="msev" maxlength="60" placeholder="IU Football vs Purdue"></label>' +
@@ -2178,18 +2227,19 @@
       : 'Each stand gets a short code (like 1W or SE) and its positions. Start from layout fills in a saved set of positions.';
   }
   function msNew() {
-    MS.orig = null; MS.from = ''; msQ('#msstands').innerHTML = ''; msQ('#msmsg').textContent = '';
+    MS.orig = null; MS.from = ''; MS.numbered = !!MS.data.idsOn; msQ('#msstands').innerHTML = ''; msQ('#msmsg').textContent = '';
     msQ('#msev').value = ''; msQ('#msdt').value = ''; msQ('#msop').value = '10:30'; msQ('#mscl').value = '16:00'; msQ('#mstbd').checked = false;
     msQ('#msoa').checked = false; msQ('#msgl').value = ''; msQ('#msgl').disabled = true; msQ('#mslk').value = String(MS.data.lockDefault); msQ('#msst').value = 'Auto'; msQ('#msnt').value = ''; msQ('#mstk').checked = false; msQ('#mspk').value = ''; msPickup(''); msMapOpts(''); 
     msFillGames(); msStand('', null, '', true); msTbd(); msMode(); adminUrl({ ms: '1' });
   }
   function msLoad(g) {
     MS.from = ''; MS.orig = { event: g.event, date: g.date, codes: g.stands.map(function (s) { return s.code; }), label: g.label };
+    MS.numbered = !!MS.data.idsOn || g.stands.some(function (s) { return !!s.id; });
     msQ('#msstands').innerHTML = ''; msQ('#msmsg').textContent = '';
     msQ('#msev').value = g.event; msQ('#msdt').value = g.date; msQ('#msop').value = g.opens; msQ('#mscl').value = g.closes; msQ('#mstbd').checked = !!g.tbd;
     msQ('#msoa').checked = !!g.goesLive; msQ('#msgl').value = g.goesLive || ''; msQ('#msgl').disabled = !g.goesLive;
     msQ('#mslk').value = String(g.lockHours === '' || g.lockHours == null ? MS.data.lockDefault : g.lockHours); msQ('#msst').value = g.status || 'Auto'; msQ('#msnt').value = g.notes || ''; msQ('#mstk').checked = !!g.ticket; msQ('#mspk').value = g.parking || ''; msPickup(g.pickup || ''); msMapOpts(g.pmap || '');
-    g.stands.forEach(function (s) { msStand(s.code, s.positions, (g.standNotes || {})[s.code] || '', true); });
+    g.stands.forEach(function (s) { msStand(s.code, s.positions, (g.standNotes || {})[s.code] || '', true, s.id); });
     var i = MS.data.games.indexOf(g); msFillGames(i >= 0 ? i : null);
     msTbd(); msMode(); msSum(); adminUrl({ ms: '1', ev: g.event, d: g.date });
   }
@@ -2265,7 +2315,7 @@
     var T = MS.data.tpl || {};
     return '<option value="">Start from layout…</option>' + Object.keys(T).map(function (k) { return '<option value="' + esc(k) + '">' + esc(T[k].name) + '</option>'; }).join('');
   }
-  function msStand(code, rows, note, quiet) {
+  function msStand(code, rows, note, quiet, id) {
     var s = document.createElement('div'); s.className = 'msst';
     s.innerHTML = '<div class="hd"><input class="code" maxlength="6" placeholder="1W" aria-label="Stand code"><select class="tpl">' + msTplOpts() + '</select>' +
       '<button class="msx sx" title="Remove this stand (deleted when you save)">✕</button></div><div class="list"></div>' +
@@ -2275,6 +2325,8 @@
       '<div class="mssv"><input class="svn" placeholder="Layout name" maxlength="40"><button class="btn sm svg">Save</button><button class="msx svx">✕</button></div>';
     msQ('#msstands').appendChild(s);
     var list = s.querySelector('.list'), c = s.querySelector('.code');
+    if (id) { s.setAttribute('data-id', id); c.maxLength = 24; c.placeholder = 'Stand name'; }   // Dec 19: a numbered stand: type a new name = rename it (everyone keeps their spot)
+    else if (MS.numbered) { c.maxLength = 24; c.placeholder = 'Name, like 5E'; }
     c.value = code || ''; c.oninput = msSum; s.querySelector('.snote').value = note || '';
     s.querySelector('.tpl').onchange = function () {
       var k = this.value; if (!k) return; var op = msMin(msQ('#msop').value), tb = msQ('#mstbd').checked;
@@ -2326,6 +2378,7 @@
     pm.onchange = function () { if (n.value !== 'Stand Lead') { n.value = pm.checked ? 'Permit' : 'Non-permit'; sync(); msSum(); } };
     ts.value = r.start || msQ('#msop').value || ''; te.value = r.end || msQ('#mscl').value || '';
     if (r.diff) p.querySelector('.tm').classList.add('on');
+    if (r.orig) { p.setAttribute('data-orig', r.orig); p.setAttribute('data-otype', ty); }   // Dec 19: an existing position keeps its name while its type stays
     df.onchange = function () { p.querySelector('.tm').classList.toggle('on', df.checked); if (df.checked && !ts.value) { ts.value = msQ('#msop').value; te.value = msQ('#mscl').value; } };
     n.onchange = function () { if (n.value !== 'Stand Lead') pm.checked = n.value === 'Permit'; sync(); msSum(); }; q.oninput = msSum;
     p.querySelector('.px').onclick = function () { p.remove(); msSum(); };
@@ -2335,7 +2388,7 @@
     return msAll('.mspos', list).map(function (p) {
       var d = p.querySelector('.df').checked, ty = p.querySelector('.n').value;
       return { name: ty, count: Number(p.querySelector('.q').value) || 0, permit: ty === 'Permit' || (ty === 'Stand Lead' && p.querySelector('.pm').checked), lead: ty === 'Stand Lead',
-        diff: d, start: d ? p.querySelector('.ts').value : '', end: d ? p.querySelector('.te').value : '' };
+        diff: d, start: d ? p.querySelector('.ts').value : '', end: d ? p.querySelector('.te').value : '', orig: p.getAttribute('data-otype') === ty ? p.getAttribute('data-orig') || '' : '' };
     });
   }
   /** Dec 16 (78): ticket pickup: standard (Settings) or this game's own. own = the game's own text ('' = standard). */
@@ -2359,8 +2412,8 @@
   function msCollect() {
     var st = [], notes = {};
     msAll('.msst').forEach(function (s) {
-      var code = s.querySelector('.code').value.trim().toUpperCase(), sn = s.querySelector('.snote').value.trim();
-      st.push({ code: code, positions: msRows(s.querySelector('.list')) }); if (code && sn) notes[code] = sn;
+      var id = s.getAttribute('data-id') || '', raw = s.querySelector('.code').value.trim(), code = id || MS.numbered ? raw.replace(/\s+/g, ' ') : raw.toUpperCase(), sn = s.querySelector('.snote').value.trim();
+      st.push({ code: code, id: id, positions: msRows(s.querySelector('.list')) }); if (code && sn) notes[code] = sn;
     });
     var v = function (id) { return msQ(id).value.trim(); }, o = MS.orig;
     return { event: v('#msev'), date: v('#msdt'), opens: v('#msop'), closes: v('#mscl'), tbd: msQ('#mstbd').checked, openAt: msQ('#msoa').checked, goesLive: msQ('#msoa').checked ? v('#msgl') : '',
@@ -2408,21 +2461,36 @@
   // ---------- admin: Hub game rosters (section 24d on the Hub). Move / Remove / Add / Hand off; every action is stamped and logged.
   function adminHubList() {
     var el = document.getElementById('hubgames'); if (!el) return;
-    homeCall('adminHubGames').then(function (r) {
+    Promise.all([homeCall('adminHubGames'), homeCall('adminGlance').catch(function () { return null; })]).then(function (both) {
+      var r = both[0], gl = both[1];
       adminLevelSet(r);
       state.canManage = !!r.manage && adminLevel() >= 3;   // Hubs with section 32 (Manage stands in the admin view); Manager and up
-      var mb = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">' + (state.canManage ? '<button class="btn primary" id="mstands">Manage stands: create or edit a Hub game</button>' : '') + '<button class="btn" id="glance">All games at a glance</button><button class="btn" id="hstats">Hub stats</button><button class="btn" id="htop">Top volunteers</button></div>';
+      var mb = '';   // Dec 19 (Nick): games only here; "+ Add game" pill in the header, stats in their own tile
+      var ad = document.getElementById('hgadd');
+      if (ad) ad.innerHTML = state.canManage ? '<button class="btn sm" id="mstands" style="width:auto;margin:0;border-radius:99px">+ Add game</button>' : '';
+      mb = mb.replace(/<button class="btn" id="glance">[^<]*<\/button>/, '');   // Dec 19 (Nick): at a glance lives here now
+      if (gl) {   // every game with its fill, leads, stands, lock and rename right here
+        var fl = state.glFlash; state.glFlash = '';
+        el.innerHTML = mb + glanceHtml(gl, fl);
+        on('#mstands', 'click', function () { adminManage(); });
+        glanceWire(gl);
+        if (fl) { var cd = el.closest('.card') || el; setTimeout(function () { cd.scrollIntoView({ block: 'start' }); }, 50); }
+        return;
+      }
       if (!r.games.length) { el.innerHTML = mb + '<p class="muted">No upcoming Hub games.</p>'; on('#mstands', 'click', function () { adminManage(); }); return; }
       el.innerHTML = mb + r.games.map(function (g) {
         return '<div class="hrow"><span><b>' + esc(g.name) + '</b><div class="small muted">' + esc(g.day) + ' · ' + g.f + ' of ' + g.q + ' filled · ' +
           (g.state === 'notyet' ? (g.opensAt ? 'opens ' + esc(g.opensAt) : 'not open yet') : g.state === 'open' ? (g.closesAt ? 'open · closes ' + esc(g.closesAt) : 'open') : g.state === 'locked' ? 'closed' : esc(g.state)) + (g.canceled ? ' · ' + g.canceled + ' stand(s) canceled' : '') + '</div></span>' +
-          '<button class="btn sm rost" data-src="' + esc(g.src) + '" data-date="' + esc(g.date) + '">Roster</button></div>';
+          '<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +   // Dec 19 (Nick): Manage + Stand board right on each game, like Roster
+          (state.canManage ? '<button class="btn sm hgm" data-src="' + esc(g.src) + '" data-date="' + esc(g.date) + '">Manage</button>' : '') +
+          (adminLevel() >= 2 ? '<button class="btn sm hgb" data-src="' + esc(g.src) + '" data-date="' + esc(g.date) + '">Stand board</button>' : '') +
+          '<button class="btn sm rost" data-src="' + esc(g.src) + '" data-date="' + esc(g.date) + '">Roster</button></span></div>';
       }).join('');
       on('.rost', 'click', function () { adminRoster(this.getAttribute('data-src'), this.getAttribute('data-date')); });
+      on('.hgm', 'click', function () { adminManage(this.getAttribute('data-src').replace(/^hub:\s*/i, ''), this.getAttribute('data-date')); });
+      on('.hgb', 'click', function () { adminBoard(this.getAttribute('data-src'), this.getAttribute('data-date')); });
       on('#mstands', 'click', function () { adminManage(); });
-      on('#glance', 'click', function () { toolGlance(); });
-      on('#hstats', 'click', function () { toolStats(0); });
-      on('#htop', 'click', function () { toolTop(0, 'hours'); });
+
     }).catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); el.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
   }
   // ---------- Dec 2 (59): a renamed (moved) stand. One group text to the crew from the admin's own phone (Nick: group text, not one by one).
@@ -2518,10 +2586,11 @@
     }).catch(adminFail);
   }
   // ---------- admin: all Hub games at a glance (Nov 29): chairs / permit / non-permit fill, stands, lock toggle
-  function toolGlance(flash) {
-    adminUrl({ tool: 'glance' }); state.page = 'Portal admin glance'; spinner('Loading games…');
-    call('adminGlance', adminReq({})).then(function (r) {
-      adminLevelSet(r);
+  /** Dec 19 (Nick): "All games at a glance" is folded into the admin home's Hub games card. An old ?tool=glance link
+   *  (and every refresh after a lock / rename) lands on the admin home, scrolled to Hub games. */
+  function toolGlance(flash) { state.glFlash = flash || ''; homeC(true); adminSearch(); }
+  function glanceHtml(r, flash) {
+    {
       var can = adminLevel() >= 3, open = 0, need = 0;
       var pill = function (lbl, c) {
         if (!c.q) return '';
@@ -2533,23 +2602,26 @@
         return '<span style="font-size:12px;font-weight:bold;color:#fff;background:' + t[1] + ';border-radius:10px;padding:2px 8px;white-space:nowrap">' + esc(t[0]) + '</span>' + (g.status !== 'Auto' ? ' <span class="small muted">(set by hand)</span>' : '');
       };
       r.games.forEach(function (g) { var o = g.q - g.f; open += o; if (o > 0) need++; });
-      var o = adminBar() + '<div class="card wide"><div class="row"><button class="btn sm" id="gback">← Back</button><b>All games at a glance</b><span class="small muted">' + r.games.length + ' games · ' + open + ' open spots · ' + need + ' need help</span></div>' +
-        (flash ? '<p style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<p class="err" id="glmsg"></p>' +
-        '<p class="small muted" style="margin:6px 0 0">Permit = alcohol-permit spots. Closed = no new sign-ups or self-drops (hand-offs and admins still work).' + (can ? '' : ' Locking needs a Manager or Full admin.') + '</p></div>';
-      if (!r.games.length) o += '<div class="card"><p class="muted">No upcoming Hub games.</p></div>';
+      var o = '<p class="small muted" style="margin:4px 0">' + r.games.length + ' games · ' + open + ' open spots · ' + need + ' need help. Permit = alcohol-permit spots. Closed = no new sign-ups or self-drops (hand-offs and admins still work).' + (can ? '' : ' Locking needs a Manager or Full admin.') + '</p>' +
+        (flash ? '<p style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<p class="err" id="glmsg"></p>';
+      if (!r.games.length) o += '<p class="muted">No upcoming Hub games.</p>';
       r.games.forEach(function (g, i) {
-        o += '<div class="card wide"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>' + esc(g.day) + ' · ' + esc(g.name) + '</b> ' + stTag(g) + '</span>' +
+        o += '<div class="hrow" style="display:block;padding:10px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>' + esc(g.day) + ' · ' + esc(g.name) + '</b> ' + stTag(g) + '</span>' +
           '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (can ? '<button class="btn sm glk" data-i="' + i + '" data-st="' + (g.state === 'locked' ? 'Open' : 'Locked') + '">' + (g.state === 'locked' ? 'Unlock' : 'Lock') + '</button>' +
           (g.status !== 'Auto' ? '<button class="btn sm glk" data-i="' + i + '" data-st="Auto" title="Follow the game\'s open and lock times again">Back to auto</button>' : '') : '') +
-          '<button class="btn sm glr" data-i="' + i + '">Roster</button>' + (can ? '<button class="btn sm gle" data-i="' + i + '">Edit stands</button>' : '') + '</span></div>' +
+          (can && state.canManage !== false ? '<button class="btn sm gle" data-i="' + i + '">Manage</button>' : '') + '<button class="btn sm glr" data-i="' + i + '">Roster</button></span></div>' +
           '<div style="margin-top:6px">' + pill('Stand leads', g.cats.chair) + pill('Permit', g.cats.permit) + pill('Non-permit', g.cats.non) + pill('Total', { f: g.f, q: g.q }) + '</div>' +
           (g.cats.chair.q && g.leads ? '<div class="small"><b>Stand lead' + (g.cats.chair.q > 1 ? 's' : '') + ':</b> ' + (g.leads.length ? g.leads.map(function (l) { return esc(l.name) + (g.stands.length > 1 ? ' (' + esc(l.code) + ')' : ''); }).join(' · ') : '<span style="color:#b91c1c">none yet</span>') + '</div>' : '') +
           '<div class="small muted">' + g.stands.map(function (st) { return esc(st.code) + ' ' + st.f + '/' + st.q; }).join(' · ') + (g.canceled ? ' · ' + g.canceled + ' stand(s) canceled' : '') +
           '</div>' + glMoves(g, i) + (can && g.stands.length ? '<div style="margin-top:6px"><button class="btn sm glrn" data-i="' + i + '">Rename a stand</button><div class="glrnbox" id="glrn' + i + '"></div></div>' : '') + '</div>';
       });
-      h(o + footer()); wireAdminBar();
-      on('#gback', 'click', adminSearch);
+      return o;
+    }
+  }
+  function glanceWire(r) {
+    {
       on('.glr', 'click', function () { var g = r.games[+this.getAttribute('data-i')]; adminRoster(g.src, g.date); });
+      on('.glb', 'click', function () { var g = r.games[+this.getAttribute('data-i')]; adminBoard(g.src, g.date); });   // Dec 18 (81)
       on('.glmt', 'click', function () {
         var b = this, g = r.games[+b.getAttribute('data-i')], m = g.moves[+b.getAttribute('data-m')], c = glChunks(m)[+b.getAttribute('data-c')], body = glMoveText(g, m, r.me);
         var nums = c.map(function (p) { return p.phone; });
@@ -2562,11 +2634,12 @@
         var i = +this.getAttribute('data-i'), g = r.games[i], box = document.getElementById('glrn' + i);
         if (box.innerHTML) { box.innerHTML = ''; return; }
         box.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-top:6px"><label class="small">Stand<select id="glrf' + i + '">' + g.stands.map(function (st) { return '<option>' + esc(st.code) + '</option>'; }).join('') + '</select></label>' +
-          '<label class="small">New code<input id="glrt' + i + '" maxlength="6" style="width:6em;text-transform:uppercase" placeholder="1E"></label><button class="btn sm" id="glrp' + i + '">Preview</button></div>' +
+          '<label class="small">New name<input id="glrt' + i + '" maxlength="24" style="width:9em" placeholder="1E"></label><button class="btn sm" id="glrp' + i + '">Preview</button></div>' +
           '<p class="small" id="glrm' + i + '">Everyone on the stand keeps their spot, and stand sheet links already sent keep working. Not allowed once time was turned in for it.</p>';
         var msg = function (t, cls) { var m = document.getElementById('glrm' + i); m.className = 'small' + (cls ? ' ' + cls : ''); m.innerHTML = t; };
         on('#glrp' + i, 'click', function () {
-          var b = this, from = document.getElementById('glrf' + i).value, to = document.getElementById('glrt' + i).value.trim().toUpperCase();
+          var b = this, from = document.getElementById('glrf' + i).value, to = document.getElementById('glrt' + i).value.trim();
+          if (!/^S\d{4,5}$/i.test(from)) to = to.toUpperCase();   // Dec 18 (79): a numbered stand takes any short name; an old-style stand is still a code
           var req = { src: g.src, date: g.date, from: from, to: to };
           if (b.getAttribute('data-armed') === '1') {
             b.disabled = true; b.textContent = 'Renaming…';
@@ -2593,7 +2666,7 @@
           toolGlance(g.day + ' · ' + g.name + ': ' + ({ open: 'open', locked: 'locked', notyet: 'not open yet' }[x.state] || x.state) + (st === 'Auto' ? ' (following its times again)' : '') + '.');
         }).catch(function (e) { b.disabled = false; b.textContent = lbl; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); var m = document.getElementById('glmsg'); if (m) m.textContent = e.message; });
       });
-    }).catch(adminFail);
+    }
   }
   // ---------- admin: SignUp.com games (section 29 on the Hub). Read only: who is on each stand, plus Reach out.
   function adminSuList() {
@@ -2738,22 +2811,99 @@
   function atcBadge(x) { return x.atc ? ' <span title="ATC alcohol permit on file" style="background:#16a34a;color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle">&#10003; ATC</span>' : ''; }
   /** Dec 10 (Nick, 12/12 portables): spots within a stand. The sign-up stays the same; an admin names the stand's spots
    *  (Grab & Go, Portable 3...) and picks one per person. Hours and payouts stay on the stand. No email goes out. */
+  /** Dec 19 (Nick): Best fit for a split stand. people = [{ key, t: 'L'|'P'|'N', spot }]; need = { loc: { L, P, N } }.
+   *  Each person with no location goes where their position is still most needed; with no counts set, to the location with the fewest people. */
+  function locBestFit(locs, need, people) {
+    var have = {}, tot = {}, out = [];
+    locs.forEach(function (t) { have[t] = { L: 0, P: 0, N: 0 }; tot[t] = 0; });
+    people.forEach(function (x) { if (x.spot && have[x.spot]) { have[x.spot][x.t]++; tot[x.spot]++; } });
+    people.filter(function (x) { return !x.spot; }).sort(function (a, b) { return 'LPN'.indexOf(a.t) - 'LPN'.indexOf(b.t); }).forEach(function (x) {
+      var best = null, gap = 0;
+      locs.forEach(function (t) { var g = ((need[t] || {})[x.t] || 0) - have[t][x.t]; if (g > gap) { gap = g; best = t; } });
+      if (!best) locs.forEach(function (t) { if (best === null || tot[t] < tot[best]) best = t; });
+      if (!best) return;
+      have[best][x.t]++; tot[best]++; out.push({ key: x.key, spot: best });
+    });
+    return out;
+  }
+  /** Dec 19: the lead's Location picker for one crew member in My crew (saves in place, myLocation). */
+  function crLocSel(r, c) {
+    if (!r.lead || !c.key || !(r.locs || []).length) return '';
+    var opts = r.locs.slice(); if (c.spot && opts.indexOf(c.spot) < 0) opts.push(c.spot);
+    return '<div class="small" style="margin-top:2px">Location <select class="crloc" data-k="' + esc(c.key) + '" data-was="' + esc(c.spot || '') + '" style="width:auto;min-width:130px;margin:0;padding:2px 6px"><option value="">At the stand</option>' +
+      opts.map(function (t) { return '<option' + (t === c.spot ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select> <span class="crlocok"></span></div>';
+  }
+  /** Dec 10 (75) spots, shown as LOCATIONS (Dec 19, Nick): one crew working a few places under one lead and one time sheet.
+   *  No comma box: the stand's Split button opens a list of names (+ Add another, ✕ to drop one). */
   function rosterSpots(st, edit, rc) {
-    if (st.canceled || (!edit && !(st.spots || []).length)) return '';
-    var sp = st.spots || [], cnt = {}, none = 0;
+    var sp = st.spots || [];
+    var su = state.splitUndo && state.splitUndo.code === st.code && !sp.length && edit ? '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7"><span class="small">' + esc(window.hubStandName ? window.hubStandName(st.code) : st.code) + ' was split into ' + esc(state.splitUndo.spots.join(', ')) + '.</span> <button class="btn sm spundo" data-code="' + esc(st.code) + '" style="width:auto">Undo: split it again</button></div>' : '';
+    if (st.canceled || !sp.length) return su + '<div class="spedit" id="sped-' + esc(st.code) + '"></div>';
+    var cnt = {}, none = 0;
     st.positions.forEach(function (q) { q.people.forEach(function (y) { if (y.spot) cnt[y.spot] = (cnt[y.spot] || 0) + 1; else none++; }); });
-    var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; return esc(t) + ' <b>' + (cnt[t] || 0) + '</b>' + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') + (sp.length && none ? ' · <span style="color:#b45309">no spot <b>' + none + '</b></span>' : '');
-    return '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7">' +
-      '<span class="small" style="color:#0369a1;font-weight:bold;letter-spacing:.06em">SPOTS</span> ' + (sp.length ? '<span class="small">' + sum + '</span>' : '<span class="small muted">None. Add spots to split this crew between places (main stand, portables).</span>') +
-      (edit ? '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><input class="spnames" data-code="' + esc(st.code) + '" value="' + esc(sp.join(', ')) + '" placeholder="Grab & Go, Portable 3, Portable 7" style="flex:1;min-width:200px;margin:0">' +
-        '<button class="btn sm spsave" data-code="' + esc(st.code) + '">Save spots</button></div><div class="small muted">Comma between spots. People see their spot on their next shift; the lead sees everyone\'s. No email goes out.</div>' : '') + '</div>';
+    var sum = sp.map(function (t) { var nn = rc && rc.bySpot[st.code + '|' + t] || []; var ldr = []; st.positions.forEach(function (q) { var ql = q.lead || /stand lead|chair/i.test(q.task || ''); q.people.forEach(function (y) { if ((ql || y.co) && y.spot === t) ldr.push((y.name || '').split(' ')[0]); }); }); var nd = (st.need || {})[t], ndt = nd ? ['L', 'P', 'N'].filter(function (y) { return nd[y]; }).map(function (y) { return nd[y] + ' ' + { L: 'lead', P: 'Permit', N: 'Non-permit' }[y]; }).join(', ') : ''; return esc(t) + ' <b>' + (cnt[t] || 0) + (ndt ? ' of ' + ['L', 'P', 'N'].reduce(function (a, y) { return a + (nd[y] || 0); }, 0) : '') + '</b>' + (ndt ? ' <span class="small muted">(needs ' + esc(ndt) + ')</span>' : '') + (ldr.length ? ' <span class="small">(lead ' + esc(ldr.join(', ')) + ')</span>' : '') + (nn.length ? ' <a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '" data-spot="' + esc(t) + '" style="padding:1px 8px">Text (' + nn.length + ')</a>' : ''); }).join(' · ') +
+      (none ? ' · <span style="color:#b45309">no location yet <b>' + none + '</b></span>' : '');
+    var nextLoc = none && edit ? '<div class="small" style="margin:6px 0;padding:6px 10px;border-radius:8px;background:#f0f9ff;color:#0c4a6e">Pick a <b>Location</b> under each person, or leave it to the stand lead: they can pick and add locations from My crew on game day. ' + none + ' not placed yet (that\'s OK).<div style="margin-top:6px"><button class="btn sm spbest" data-code="' + esc(st.code) + '" style="width:auto">✦ Best fit: place the ' + none + '</button></div></div>' : '';
+    return '<div style="margin:-4px 0 10px;padding:6px 14px;border-left:4px solid #0284c7"><span class="small" style="color:#0369a1;font-weight:bold;letter-spacing:.06em">SPLIT INTO</span> <span class="small">' + sum + '</span>' + nextLoc +
+      '</div><div class="spedit" id="sped-' + esc(st.code) + '"></div>';
+  }
+  /** The Split editor for one stand: a name box per location, + Add another, ✕ to drop one, Save. */
+  function rosterSplit(st, save) {
+    var box = document.getElementById('sped-' + st.code); if (!box) return;
+    if (box.innerHTML) { box.innerHTML = ''; return; }
+    var nm = window.hubStandName ? window.hubStandName(st.code) : st.code, names = (st.spots || []).slice(), need = names.map(function (t) { return Object.assign({}, (st.need || {})[t] || {}); });
+    if (names.length < 2) { if (!names.length) { names = [nm]; need = [{}]; } names.push(''); need.push({}); }
+    var cnt = function (i, y, label) { return '<label class="small" style="display:inline-flex;align-items:center;gap:3px;margin-right:8px">' + label + ' <input class="spc" data-i="' + i + '" data-y="' + y + '" type="number" min="0" max="99" inputmode="numeric" value="' + (need[i][y] || '') + '" placeholder="0" style="width:3.2em;margin:0;padding:2px 4px;font-size:16px"></label>'; };
+    var unsplit = function (b) {
+      if (!(st.spots || []).length) { box.innerHTML = ''; return; }
+      var picks = []; st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.spot) picks.push({ key: x.key, spot: x.spot }); }); });
+      state.splitUndo = { code: st.code, spots: st.spots.slice(), need: st.need || {}, picks: picks };   // Undo puts the locations and everyone's picks back
+      save(b, [], {}, nm + ' is one stand again. Everyone\'s location was cleared. Changed your mind? Tap Undo under ' + nm + '.');
+    };
+    var draw = function () {
+      box.innerHTML = '<div style="border:1px solid #bae6fd;background:#f0f9ff;color:#1f2937;border-radius:10px;padding:8px 10px;margin:6px 0"><b>Split ' + esc(nm) + '</b>' +
+        '<div class="small muted" style="margin:2px 0 6px">One time sheet for the whole stand. Optional: how many of each position each location needs, so Best fit and the lead place people right.</div>' +
+        names.map(function (t, i) { return '<div style="border-top:1px solid #bae6fd;padding:6px 0"><div style="display:flex;gap:6px"><input class="spn" data-i="' + i + '" maxlength="40" value="' + esc(t) + '" placeholder="Location ' + (i + 1) + ' name, like ' + (i ? 'Portable 3' : 'Main counter') + '" style="flex:1;margin:0;font-size:16px">' +
+          '<button class="btn sm spx" data-i="' + i + '" style="width:auto" title="Drop this location">✕</button></div>' +
+          '<div style="margin-top:4px">' + cnt(i, 'L', 'Lead') + cnt(i, 'P', 'Permit') + cnt(i, 'N', 'Non-permit') + '</div></div>'; }).join('') +
+        '<div class="small spmath" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#fff"></div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm spadd" style="width:auto">+ Add</button><button class="btn sm primary spgo" style="width:auto">Save split</button>' + ((st.spots || []).length ? '<button class="btn sm spun" style="width:auto;color:#b91c1c">Remove split</button>' : '') + '<button class="btn sm spno" style="width:auto">Cancel</button></div>' +
+        '<p class="small spm" style="margin:4px 0 0">' + ((st.spots || []).length ? 'Remove split makes it one stand again (you can Undo).' : 'Then pick a Location under each person, or leave that to the stand lead on game day. Need a lead at a location? Add or Move someone into Stand Lead (it lets you go over the count), then pick their location.') + '</p></div>';
+      var grab = function () { Array.prototype.forEach.call(box.querySelectorAll('.spn'), function (x) { names[+x.getAttribute('data-i')] = x.value; });
+        Array.prototype.forEach.call(box.querySelectorAll('.spc'), function (x) { need[+x.getAttribute('data-i')][x.getAttribute('data-y')] = Math.max(0, parseInt(x.value, 10) || 0); }); };
+      Array.prototype.forEach.call(box.querySelectorAll('.spx'), function (x) { x.onclick = function () { grab(); var i = +x.getAttribute('data-i'); names.splice(i, 1); need.splice(i, 1); draw(); }; });
+      box.querySelector('.spadd').onclick = function () { grab(); names.push(''); need.push({}); draw(); var all = box.querySelectorAll('.spn'); all[all.length - 1].focus(); };
+      box.querySelector('.spno').onclick = function () { box.innerHTML = ''; };
+      // Dec 19 (Nick): live math. Counts asked across the locations vs who is on the stand, per position: short or stragglers.
+      var math = function () {
+        grab(); var on = { L: 0, P: 0, N: 0 }, ask = { L: 0, P: 0, N: 0 }, any = false;
+        st.positions.forEach(function (p) { on[bType(p)] += p.people.length; });
+        need.forEach(function (n, i) { if (!String(names[i] || '').trim()) return; ['L', 'P', 'N'].forEach(function (y) { ask[y] += n[y] || 0; if (n[y]) any = true; }); });
+        var el = box.querySelector('.spmath'); if (!el) return;
+        if (!any) { el.innerHTML = '<span class="muted">On the stand now: ' + on.L + ' lead, ' + on.P + ' Permit, ' + on.N + ' Non-permit. Type counts to check the math.</span>'; return; }
+        el.innerHTML = [['L', 'Lead'], ['P', 'Permit'], ['N', 'Non-permit']].map(function (y) {
+          var a = ask[y[0]], o = on[y[0]], d = o - a;
+          return '<div>' + y[1] + ': ' + a + ' asked, ' + o + ' on the stand ' + (d === 0 ? '<b style="color:#16a34a">✓</b>' : d < 0 ? '<b style="color:#b45309">(' + (-d) + ' short)</b>' : '<b style="color:#b91c1c">(' + d + ' straggler' + (d === 1 ? '' : 's') + ', no place yet)</b>') + '</div>';
+        }).join('');
+      };
+      Array.prototype.forEach.call(box.querySelectorAll('.spc, .spn'), function (x) { x.addEventListener('input', math); });
+      math();
+      var un = box.querySelector('.spun'); if (un) un.onclick = function () { twoTap(un, 'Tap again to remove the split', function () { unsplit(un); }); };
+      box.querySelector('.spgo').onclick = function () {
+        grab(); var list = [], nd = {};
+        names.forEach(function (t, i) { t = t.replace(/,/g, ' ').trim(); if (!t) return; list.push(t); nd[t] = need[i]; });
+        if (list.length < 2) return unsplit(this);   // Dec 19 (Nick): one location left = not split any more
+        save(this, list, nd, 'Split saved. Next: under each person in ' + nm + ', pick their Location (or tap Best fit, or leave it to the lead).');
+      };
+    };
+    draw();
   }
   function spotSel(st, x, edit) {
     var sp = st.spots || [];
     if (!sp.length && !x.spot) return '';
-    if (!edit || st.canceled) return x.spot ? '<div class="small" style="color:#0369a1;font-weight:bold">Spot: ' + esc(x.spot) + '</div>' : '';
+    if (!edit || st.canceled) return x.spot ? '<div class="small" style="color:#0369a1;font-weight:bold">Location: ' + esc(x.spot) + '</div>' : '';
     var opts = sp.slice(); if (x.spot && opts.indexOf(x.spot) < 0) opts.push(x.spot);
-    return '<div class="small" style="margin-top:2px">Spot <select class="spsel" data-key="' + esc(x.key) + '" data-was="' + esc(x.spot || '') + '" style="width:auto;min-width:140px;margin:0;padding:2px 6px"><option value="">Pick a spot…</option>' +
+    return '<div class="small" style="margin-top:2px">Location <select class="spsel" data-key="' + esc(x.key) + '" data-was="' + esc(x.spot || '') + '" style="width:auto;min-width:140px;margin:0;padding:2px 6px"><option value="">Pick a location…</option>' +
       opts.map(function (t) { return '<option' + (t === x.spot ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></div>';
   }
   function rosterChair(st, p) {
@@ -2767,7 +2917,7 @@
         (x.custom ? '<span class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</span>' : '') + spotSel(st, x, edit) + rosterReq(x, edit) + '</span>' +
         '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' +
         (x.phone ? '<a class="btn sm" href="' + telLink(x.phone) + '">Call</a><a class="btn sm" href="' + telLink(x.phone, 'sms') + '">Text</a>' : '') +
-        (edit ? op('move', 'Move', x) + op('hand', 'Hand off', x) + (p.start ? op('time', 'Time', x) : '') + op('remove', 'Remove', x) : '') + '</span></div>';
+        (edit ? op('move', 'Move', x) + '<button class="btn sm rswap" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Swap</button>' + op('hand', 'Hand off', x) + (p.start ? op('time', 'Time', x) : '') + op('remove', 'Remove', x) : '') + '</span></div>';
     });
     if (p.people.length < p.q && !st.canceled) {
       o += '<div style="border:2px dashed #F5B700;border-radius:12px;padding:12px 14px;margin:10px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">' +
@@ -2778,25 +2928,575 @@
     if (p.wait.length) o += '<div class="small muted">Stand lead waitlist: ' + p.wait.map(esc).join(', ') + '</div>';
     return o + rosterCoLead(st, edit);
   }
+  // ---------- admin: Stand board (Dec 18, 2026, section 81). One game: rename, add and remove stands, move people, text who moved.
+  // Built on adminHubRoster (data), adminStandRename (59/79), adminHubDo op move (37, asks before overfilling), adminBoardAdd / adminBoardRemove (81).
+  var BOARD = null;   // (a function below, not a var: the router can run before this line)
+  function bTy(t) { return { L: 'Stand Lead', P: 'Permit', N: 'Non-permit' }[t]; }
+  function bType(p) { return p.lead ? 'L' : p.permit ? 'P' : 'N'; }
+  function bName(code) { return window.hubStandName ? window.hubStandName(code) : code; }
+  function bNumbered(code) { return /^S\d{4,5}$/i.test(String(code || '')); }
+  function bPhone(s) { var d = String(s || '').split(/[;,\/]|\bor\b/)[0].replace(/\D/g, ''); if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1); return d.length === 10 ? d : ''; }
+  function bStands() { return BOARD.r.stands.filter(function (st) { return !st.canceled; }); }
+  function bOpen(st, t) { var q = 0, f = 0; st.positions.forEach(function (p) { if (bType(p) === t) { q += p.q; f += p.people.length; } }); return q - f; }
+  function adminBoard(src, date, flash) {
+    adminUrl({ board: src, d: date }); state.page = 'Portal admin stand board';
+    spinner('Loading stands and sign-ups… This can take a few seconds for a big game.');
+    call('adminHubRoster', adminReq({ src: src, date: date })).then(function (r) {
+      var keep = BOARD && BOARD.r.src === src && BOARD.r.date === date ? BOARD.moved : [];
+      BOARD = { r: r, picked: [], ren: '', rem: '', ra: {}, moved: keep };
+      bDraw(flash);
+    }).catch(adminFail);
+  }
+  function bChip(st, p, x) {
+    var on = BOARD.picked.some(function (k) { return k.key === x.key; });
+    return '<button class="bpk" data-key="' + esc(x.key) + '" style="border:0;border-radius:99px;padding:6px 11px;margin:2px;font:inherit;cursor:pointer;' +
+      (on ? 'background:#0b2545;color:#fff' : 'background:#dbeafe;color:#1e3a8a') + '">' + (on ? '✓ ' : '') + esc(x.name) + (p.lead && x.co ? ' (co-lead)' : '') + '</button>';
+  }
+  function bCard(st, can3, can2) {
+    var o = '<div class="card" id="bst-' + esc(st.code) + '">';
+    if (st.canceled) return o + '<b>' + esc(st.code) + '</b> <span class="err">canceled' + (st.why ? ': ' + esc(st.why) : '') + '</span></div>';
+    var cap = { L: 0, P: 0, N: 0 }, ppl = { L: [], P: [], N: [] }, wait = [];
+    st.positions.forEach(function (p) { var t = bType(p); cap[t] += p.q; p.people.forEach(function (x) { ppl[t].push(chipOf(p, x)); }); wait = wait.concat(p.wait); });
+    function chipOf(p, x) { return bChip(st, p, x); }
+    var f = ppl.L.length + ppl.P.length + ppl.N.length, q = cap.L + cap.P + cap.N;
+    if (BOARD.ren === st.code) {
+      return o + '<b class="small">Rename ' + esc(st.code) + '</b><div style="display:flex;gap:6px;margin-top:6px"><input id="bren" maxlength="' + (bNumbered(st.code) ? 24 : 6) + '" value="' + esc(bName(st.code)) + '" style="flex:1;font-size:16px"' + (bNumbered(st.code) ? '' : ' autocapitalize="characters"') + '>' +
+        '<button class="btn sm primary" id="brensave">Save</button><button class="btn sm" id="brenx">Cancel</button></div>' +
+        '<p class="small" id="brenmsg">' + (bNumbered(st.code) ? 'Any short name: 5E, North Grill, Grab &amp; Go. ' : 'Letters and numbers, up to 6 (like 5E). ') + 'Only the name changes. Everyone keeps their spot, stand sheet links keep working, and the crew is listed below to text.</p></div>';
+    }
+    if (BOARD.rem === st.code) {
+      var list = [];
+      st.positions.forEach(function (p) { p.people.forEach(function (x) { list.push({ x: x, t: bType(p) }); }); });
+      o += '<b style="color:#b91c1c">Remove ' + esc(st.code) + '?</b>';
+      if (!list.length) o += '<p class="small">Nobody is on it.</p>';
+      else {
+        o += '<p class="small">' + list.length + ' ' + (list.length === 1 ? 'person is' : 'people are') + ' on it. Pick where each one goes, or let Best fit place them.</p><button class="btn sm" id="bbest" style="width:100%">✦ Best fit</button>';
+        list.forEach(function (l) {
+          o += '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #f1f5f9"><span>' + esc(l.x.name) + ' <span class="small muted">' + bTy(l.t) + '</span></span>' +
+            '<select class="bra" data-key="' + esc(l.x.key) + '" style="max-width:55%"><option value="">Choose…</option>' + bTargets(l.t, st.code).map(function (tg) {
+              return '<option value="' + esc(tg.v) + '"' + (BOARD.ra[l.x.key] === tg.v ? ' selected' : '') + '>' + esc(tg.label) + '</option>'; }).join('') + '</select></div>';
+        });
+      }
+      o += '<button class="btn danger" id="bremgo" style="width:100%;margin-top:8px">' + (list.length ? 'Move ' + list.length + ', then remove' : 'Remove ' + esc(st.code)) + '</button>' +
+        (list.length ? '<button class="btn" id="bremcx" style="width:100%">Or cancel their spots instead (no strike, they get the usual email)</button>' : '') +
+        '<button class="btn" id="bremx" style="width:100%">Keep this stand</button><p class="small" id="bremmsg"></p></div>';
+      return o;
+    }
+    o += '<div style="display:flex;align-items:center;gap:6px"><h2 style="margin:0;flex:1">' + esc(st.code) + '</h2>' +
+      (can3 ? '<button class="btn sm bren" data-code="' + esc(st.code) + '">Rename</button><button class="btn sm brem" data-code="' + esc(st.code) + '" style="color:#b91c1c">Remove</button>' : '') + '</div>' +
+      '<div class="small muted">' + f + ' of ' + q + ' filled' + (can2 ? ' · tap names to move them' : '') + '</div>';
+    ['L', 'P', 'N'].forEach(function (t) {
+      if (!cap[t] && !ppl[t].length) return;
+      var open = cap[t] - ppl[t].length, op = '';
+      for (var k = 0; k < open; k++) op += '<span style="display:inline-block;padding:5px 10px;margin:2px;border-radius:99px;border:1px dashed #cbd5e1;color:#6b7280">Open</span>';
+      o += '<div class="small" style="margin-top:8px;font-weight:bold;color:#6b7280;text-transform:uppercase">' + bTy(t) + (open < 0 ? ' <span style="background:#fee2e2;color:#b91c1c;border-radius:99px;padding:1px 7px;text-transform:none">+' + (-open) + ' over</span>' : '') + '</div><div>' + ppl[t].join('') + op + '</div>';
+    });
+    if (wait.length) o += '<div class="small muted" style="margin-top:6px">Waitlist: ' + esc(wait.join(', ')) + '</div>';
+    return o + '</div>';
+  }
+  /** Places someone could go, each with its open count. v = "code\u0001task". Dec 18 (Candy): any position of any type
+   *  (a Permit person into a Non-permit spot, a whole crew into an all-permit grab and go); type t is listed first.
+   *  notCode skips a whole stand (the one being removed); notTask skips one position (where they are now). */
+  function bTargets(t, notCode, notTask) {
+    var out = [];
+    bStands().forEach(function (st) {
+      if (st.code === notCode) return;
+      st.positions.forEach(function (p) {
+        if (p.task === notTask) return;
+        var pt = bType(p), multi = st.positions.filter(function (z) { return bType(z) === pt; }).length > 1, open = p.q - p.people.length;
+        out.push({ v: st.code + '\u0001' + p.task, code: st.code, task: p.task, open: open, same: pt === t, label: bName(st.code) + ' · ' + bTy(pt) + (multi ? ' · ' + String(p.task).replace(/^\([^)]*\)\s*/, '') + ' ' + p.time : '') + ' (' + (open > 0 ? open + ' open' : 'full') + ')' });
+      });
+    });
+    return out.filter(function (x) { return x.same; }).concat(out.filter(function (x) { return !x.same; }));
+  }
+  function bDraw(flash) {
+    var r = BOARD.r, can2 = adminLevel() >= 2, can3 = adminLevel() >= 3, sts = bStands(), f = 0, q = 0;
+    sts.forEach(function (st) { st.positions.forEach(function (p) { q += p.q; f += p.people.length; }); });
+    var o = adminBar() + '<div class="card"><div class="row"><button class="btn sm" id="bback">← Roster</button><b>Stand board · ' + esc(r.name) + ' · ' + esc(r.day) + '</b></div>' +
+      '<p class="small muted" style="margin:6px 0 0">' + sts.length + ' stand' + (sts.length === 1 ? '' : 's') + ' · ' + f + ' of ' + q + ' filled · <a href="#" id="brefresh">Refresh</a></p>' +
+      (can2 ? '<p class="small" style="margin:6px 0 0">Tap names to move or swap people. To split people off into a new stand, pick them and choose <b>A new stand for them</b>.</p>' : '') +
+      (can3 ? '<button class="btn sm" id="baddtop" style="width:auto;margin-top:8px;border-radius:99px">+ Add stand</button>' : '') +
+      (flash ? '<p style="color:#1e7e34;font-weight:bold;margin:8px 0 0">' + esc(flash) + '</p>' : '') + '<p class="err" id="bmsg"></p></div>';
+    // Dec 18 (Nick): board changes email nobody until "Done moving, send emails" (one email each, from where they started to where they ended)
+    var held = r.held || [];
+    if (held.length) o += '<div class="card" style="background:#ecfdf5;border:1px solid #6ee7b7"><b style="color:#065f46">✉ ' + held.length + ' ' + (held.length === 1 ? 'person hasn\'t' : 'people haven\'t') + ' been emailed yet</b>' +
+      '<div class="small" style="margin-top:4px">' + esc(held.map(function (x) { return String(x.name).split(' ')[0] + (x.kind === 'rename' ? ' (renamed)' : ''); }).join(', ')) + '</div>' +
+      '<button class="btn primary" id="bsend" style="width:100%;margin-top:8px">Done moving, send emails</button>' +
+      '<div class="small muted">Keep moving as much as you like first: each person gets one email with where they ended up, and anyone moved back to where they started gets none. If nobody taps this, they go out on their own after 2 hours with no changes.</div></div>';
+    // What changed: renamed stands (on record) + people moved from this screen
+    var mv = r.moves || [], bm = BOARD.moved;
+    if (mv.length || bm.length) {
+      o += '<div class="card" style="background:#fffbeb;border:1px solid #fcd34d"><b style="color:#92400e">Changes since sign-up: text them</b>';
+      mv.forEach(function (m, mi) {
+        var n = m.people.length;
+        o += '<div style="margin-top:8px"><b>' + esc(m.from) + ' is now ' + esc(m.code) + '</b> · ' + (!n ? 'nobody to text' : !m.left ? '✓ crew texted' : n + ' phone' + (n === 1 ? '' : 's') + ' to text') + '</div>' +
+          (n ? glChunks(m).map(function (c, ci) { return '<button class="btn sm' + (m.left ? ' primary' : '') + ' bmt" data-m="' + mi + '" data-c="' + ci + '" style="width:100%;margin-top:4px">' + (m.left ? 'Group text the ' + esc(m.code) + ' crew' : 'Text them again') + ' (' + c.length + ')</button>'; }).join('') : '') +
+          (m.noPhone.length ? '<div class="small">No phone on file: ' + esc(m.noPhone.join(', ')) + '</div>' : '');
+      });
+      if (bm.length) {
+        var by = {}; bm.forEach(function (x) { (by[x.to] = by[x.to] || []).push(x.name); });
+        var ph = {}; bm.forEach(function (x) { if (x.phone) ph[x.phone] = 1; });
+        var nums = Object.keys(ph);
+        o += '<div style="margin-top:10px;border-top:1px solid #fde68a;padding-top:8px"><b>Moved to another stand</b> · ' + esc(Object.keys(by).map(function (k) { return by[k].join(', ') + ' → ' + k; }).join('; ')) + '</div>' +
+          (nums.length ? '<button class="btn sm' + (BOARD.textedMoved ? '' : ' primary') + '" id="bmvt" style="width:100%;margin-top:4px">' + (BOARD.textedMoved ? '✓ Texted · text them again' : 'Group text the movers (' + nums.length + ')') + '</button>' : '') +
+          '<div class="small muted">' + (held.length ? 'The Hub emails them too when you tap Done moving, send emails.' : 'Each one was also emailed by the Hub.') + '</div>';
+      }
+      o += '</div>';
+    }
+    sts.concat(r.stands.filter(function (st) { return st.canceled; })).forEach(function (st) { o += bCard(st, can3, can2); });
+    if (can3) o += '<div class="card"><b>Add a stand</b><div style="display:flex;gap:6px;margin-top:6px"><input id="baddn" maxlength="' + (sts.some(function (s) { return bNumbered(s.code); }) ? 24 : 6) + '" placeholder="Name, like 5E or North Grill" style="flex:1;font-size:16px"></div>' +
+      '<div style="display:flex;gap:6px;margin-top:6px;align-items:end;flex-wrap:wrap"><label class="small">Stand Lead<select id="baddl"><option>1</option><option>0</option></select></label>' +
+      '<label class="small">Permit<input id="baddp" type="number" min="0" max="20" value="2" style="width:4em"></label><label class="small">Non-permit<input id="baddnp" type="number" min="0" max="20" value="3" style="width:4em"></label>' +
+      '<button class="btn primary" id="baddgo">Add</button></div><p class="small muted" id="baddmsg">It opens for sign-up right away, at the game\'s stand times. Times and other details stay in Manage stands.</p></div>';
+    o += '<div style="height:' + (BOARD.picked.length ? 240 : 0) + 'px"></div>';
+    if (BOARD.picked.length) {
+      var P0 = BOARD.picked, t = P0[0].t, one = P0.every(function (k) { return k.task === P0[0].task; }), tg = bTargets(t, '', one ? P0[0].task : ''), types = {};
+      P0.forEach(function (k) { types[bTy(k.t)] = 1; });
+      var canSwap = P0.length === 2 && P0[0].task !== P0[1].task;
+      o += '<div id="bbar" style="position:fixed;left:0;right:0;bottom:0;z-index:60;background:#0b2545;color:#fff;padding:10px 12px calc(14px + env(safe-area-inset-bottom))"><div style="max-width:760px;margin:0 auto">' +
+        '<b>' + P0.length + ' picked: ' + esc(P0.map(function (k) { return k.name; }).join(', ')) + ' (' + esc(Object.keys(types).join(', ')) + ')</b>' +
+        (canSwap ? '<button class="btn" id="bswap" style="width:100%;margin:8px 0 0;background:#fff;color:#0b2545;font-weight:bold">⇄ Swap ' + esc(String(P0[0].name).split(' ')[0]) + ' and ' + esc(String(P0[1].name).split(' ')[0]) + '</button>' : '') +
+        '<div style="display:flex;gap:6px;margin-top:8px"><select id="bdest" style="flex:1 1 auto;width:auto;min-width:0;font-size:16px;margin:0"><option value="">Move to…</option>' +
+          (adminLevel() >= 3 ? '<option value="__new"' + (BOARD.dest === '__new' ? ' selected' : '') + '>＋ A new stand for them…</option>' : '') +   // Dec 19 (Nick): split people off into a new stand without leaving the board
+          tg.map(function (x) { return '<option value="' + esc(x.v) + '"' + (BOARD.dest === x.v ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
+        '<button class="btn" id="bmove" style="flex:0 0 auto;width:auto;margin:0;background:#fbbf24;color:#0b2545;border-color:#fbbf24;font-weight:bold">Move</button><button class="btn" id="bpickx" style="flex:0 0 auto;width:auto;margin:0;background:transparent;color:#fff">✕</button></div>' +
+        '<div class="small" id="bwarn" style="color:#fcd34d;margin-top:6px"></div>' +
+        '<input id="bnewn" maxlength="24" placeholder="New stand name, like 5E or North Grill" style="display:' + (BOARD.dest === '__new' ? 'block' : 'none') + ';width:100%;box-sizing:border-box;margin-top:6px;font-size:16px">' +
+        '<input id="breason" maxlength="200" placeholder="Reason (it is logged)" style="display:' + (BOARD.rsArm ? 'block' : 'none') + ';width:100%;box-sizing:border-box;margin-top:6px;font-size:16px"></div></div>';
+    }
+    h(o + footer()); wireAdminBar();
+    bWire();
+  }
+  function bWarn() {
+    var w = document.getElementById('bwarn'), d = document.getElementById('bdest'); if (!w || !d) return;
+    var nn = document.getElementById('bnewn'), mb = document.getElementById('bmove');
+    if (nn) nn.style.display = d.value === '__new' ? 'block' : 'none';
+    if (d.value === '__new') {
+      var c = bNewSize(BOARD.picked);
+      if (mb && !BOARD.ofArm && !BOARD.rsArm) mb.textContent = 'Create + move';
+      w.textContent = 'Makes the stand with 1 Stand Lead, ' + c.P + ' Permit and ' + c.N + ' Non-permit spots, open for sign-up at the game\'s times, then moves ' + (BOARD.picked.length === 1 ? 'them' : 'all ' + BOARD.picked.length) + ' in.';
+      return;
+    }
+    var tg = bTargets(BOARD.picked[0].t).filter(function (x) { return x.v === d.value; })[0], n = BOARD.picked.length;
+    w.textContent = tg && tg.open < n ? 'Only ' + Math.max(tg.open, 0) + ' open there. Moving ' + (n === 2 ? 'both' : n === 1 ? 'them' : 'all ' + n) + ' overfills it by ' + (n - Math.max(tg.open, 0)) + '. It asks first.' : '';
+  }
+  /** Spots for a stand made for the picked people: the usual 1 / 2 / 3, grown to fit everyone picked. */
+  function bNewSize(list) { var c = { L: 0, P: 0, N: 0 }; list.forEach(function (k) { c[k.t]++; }); return { L: 1, P: Math.max(c.P, 2), N: Math.max(c.N, 3) }; }
+  function bErr(e, id) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); var m = document.getElementById(id || 'bmsg'); if (m) { m.className = 'err'; m.textContent = e.message; } else alert(e.message); }
+  function bReload(msg) { homeC(true); adminBoard(BOARD.r.src, BOARD.r.date, msg); }
+  function bSms(nums, body, btn) {
+    body = window.hubStandName ? window.hubStandName(body) : body;
+    if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) { location.href = smsHref(nums, body); return; }
+    var m = document.getElementById('bmsg'); if (m) { m.className = 'small'; m.innerHTML = 'On a phone this opens one group text. From here, text <b>' + esc(nums.map(prettyPhone).join(', ')) + '</b>:<br><textarea rows="4" readonly style="width:100%">' + esc(body) + '</textarea>'; window.scrollTo(0, 0); }
+  }
+  /** Moves the picked people one by one. A full spot: ask once, then overfill. */
+  function bMoveRun(list, dest, overfill, btn, prior) {
+    prior = prior || 0;
+    var r = BOARD.r, task = dest.split('\u0001')[1], code = dest.split('\u0001')[0], done = [], i = 0;
+    btn.disabled = true; btn.textContent = 'Moving ' + list.length + '…';
+    var next = function () {
+      if (i >= list.length) {
+        done.forEach(function (k) { BOARD.moved.push({ name: k.name, phone: k.phone, to: bName(code) }); });
+        BOARD.textedMoved = false;
+        BOARD.reason = ''; return bReload('Moved ' + (prior + done.length) + ' to ' + bName(code) + '. Emails wait until you tap Done moving, send emails.');
+      }
+      var k = list[i];
+      call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: task, overfill: !!overfill, hold: true, reason: BOARD.reason || '' })).then(function () { done.push(k); i++; next(); })
+        .catch(function (e) {
+          if (/Type a reason to add them anyway/.test(e.message)) {   // paperwork not complete: a Manager / Full admin can still move them with a reason
+            btn.disabled = false; btn.textContent = 'Move with reason';
+            var w2 = document.getElementById('bwarn'); if (w2) w2.textContent = e.message;
+            var ri = document.getElementById('breason'); if (ri) { ri.style.display = 'block'; ri.focus(); }
+            done.forEach(function (d) { BOARD.moved.push({ name: d.name, phone: d.phone, to: bName(code) }); });
+            BOARD.rsArm = { list: list.slice(i), dest: dest, prior: prior + done.length, overfill: !!overfill };
+            return;
+          }
+          if (!overfill && /anyway and overfill it\?$/.test(e.message)) {
+            btn.disabled = false; btn.textContent = 'Yes, overfill';
+            var w = document.getElementById('bwarn'); if (w) w.textContent = e.message;
+            done.forEach(function (d) { BOARD.moved.push({ name: d.name, phone: d.phone, to: bName(code) }); });
+            BOARD.ofArm = { list: list.slice(i), dest: dest, prior: prior + done.length };   // the Move button now means "Yes, overfill"
+            return;
+          }
+          if (done.length) done.forEach(function (d) { BOARD.moved.push({ name: d.name, phone: d.phone, to: bName(code) }); });
+          bReload(); setTimeout(function () { bErr(e); }, 50);
+        });
+    };
+    next();
+  }
+  function bWire() {
+    var r = BOARD.r;
+    on('#bback', 'click', function () { adminRoster(r.src, r.date); });
+    on('#brefresh', 'click', function (e) { e.preventDefault(); bReload(); });
+    on('#baddtop', 'click', function () { var i = document.getElementById('baddn'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } });
+    on('.bpk', 'click', function () {
+      var key = this.getAttribute('data-key'), hit = null;
+      r.stands.forEach(function (st) { st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.key === key) hit = { key: key, name: x.name, phone: bPhone(x.phone), t: bType(p), code: st.code, task: p.task }; }); }); });
+      if (!hit || adminLevel() < 2 || BOARD.ren || BOARD.rem) return;
+      var j = -1; BOARD.picked.forEach(function (k, n) { if (k.key === key) j = n; });
+      BOARD.ofArm = null; BOARD.rsArm = null; BOARD.reason = '';
+      if (j >= 0) BOARD.picked.splice(j, 1); else BOARD.picked.push(hit);   // Dec 18 (Candy): pick anyone, any type, any stand
+      var y = window.scrollY; bDraw(); window.scrollTo(0, y);
+    });
+    on('#bpickx', 'click', function () { var y = window.scrollY; BOARD.picked = []; BOARD.dest = ''; BOARD.ofArm = null; BOARD.rsArm = null; BOARD.reason = ''; bDraw(); window.scrollTo(0, y); });
+    on('#bswap', 'click', function () {   // Dec 18 (Candy): one-step swap; seat counts don't change
+      var b = this, A = BOARD.picked[0], B = BOARD.picked[1], ri = document.getElementById('breason'), rv = ri && ri.style.display !== 'none' ? ri.value.trim() : '';
+      b.disabled = true; b.textContent = 'Swapping…';
+      call('adminHubDo', adminReq({ op: 'swap', key: A.key, key2: B.key, hold: true, reason: rv })).then(function (x) {
+        BOARD.moved.push({ name: A.name, phone: A.phone, to: bName(B.code) }); BOARD.moved.push({ name: B.name, phone: B.phone, to: bName(A.code) });
+        BOARD.picked = []; BOARD.textedMoved = false; bReload(x.text + ' Emails wait until you tap Done moving, send emails.');
+      }).catch(function (e) {
+        b.disabled = false; b.textContent = '⇄ Swap them';
+        if (/Type a reason to add them anyway/.test(e.message) && ri) { ri.style.display = 'block'; ri.focus(); b.textContent = '⇄ Swap with reason'; }
+        var w = document.getElementById('bwarn'); if (w) w.textContent = e.message; else bErr(e);
+      });
+    });
+    on('#bsend', 'click', function () {
+      var b = this; b.disabled = true; b.textContent = 'Sending…';
+      call('adminHubDo', adminReq({ op: 'boardSend', src: r.src, date: r.date })).then(function (x) { bReload(x.text); })
+        .catch(function (e) { b.disabled = false; b.textContent = 'Done moving, send emails'; bErr(e); });
+    });
+    on('#bdest', 'change', function () { BOARD.dest = this.value; BOARD.ofArm = null; BOARD.rsArm = null; var b = document.getElementById('bmove'); if (b) b.textContent = 'Move'; bWarn(); });
+    bWarn();
+    on('#bmove', 'click', function () {
+      if (BOARD.ofArm) { var a = BOARD.ofArm; BOARD.ofArm = null; return bMoveRun(a.list, a.dest, true, this, a.prior); }
+      if (BOARD.rsArm) {
+        var rv = (document.getElementById('breason') || {}).value || '';
+        if (rv.trim().length < 5) return bErr(new Error('Type a short reason first (it is logged).'));
+        var ra = BOARD.rsArm; BOARD.rsArm = null; BOARD.reason = rv.trim(); return bMoveRun(ra.list, ra.dest, ra.overfill, this, ra.prior);
+      }
+      var d = document.getElementById('bdest').value; if (!d) return bErr(new Error('Pick where they go first.'));
+      if (d === '__new') {
+        var b = this, nm = (document.getElementById('bnewn').value || '').trim(), list = BOARD.picked.slice(), c = bNewSize(list), w = document.getElementById('bwarn');
+        if (!nm) { if (w) w.textContent = 'Give the new stand a name first.'; document.getElementById('bnewn').focus(); return; }
+        if (!bStands().some(function (st) { return bNumbered(st.code); })) nm = nm.toUpperCase();
+        b.disabled = true; b.textContent = 'Making ' + nm + '…';
+        return call('adminBoardAdd', adminReq({ src: r.src, date: r.date, name: nm, lead: 1, permit: c.P, non: c.N })).then(function (x) {
+          var i = 0, done = 0, next = function () {
+            if (i >= list.length) { BOARD.picked = []; BOARD.dest = ''; BOARD.textedMoved = false; BOARD.reason = ''; return bReload(nm + ' added and ' + done + ' moved in. Emails wait until you tap Done moving, send emails.'); }
+            var k = list[i];
+            call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: '(' + x.code + ') ' + bTy(k.t), overfill: true, hold: true, reason: BOARD.reason || '' }))
+              .then(function () { BOARD.moved.push({ name: k.name, phone: k.phone, to: nm }); done++; i++; next(); })
+              .catch(function (e) { BOARD.picked = list.slice(i); BOARD.dest = ''; bReload(nm + ' added and ' + done + ' moved in.'); setTimeout(function () { bErr(new Error(k.name + ': ' + e.message + ' Pick them again to move them.')); }, 80); });
+          };
+          next();
+        }).catch(function (e) { b.disabled = false; b.textContent = 'Create + move'; if (w) w.textContent = e.message; });
+      }
+      bMoveRun(BOARD.picked.slice(), d, false, this);
+    });
+    on('.bren', 'click', function () { BOARD.ren = this.getAttribute('data-code'); BOARD.picked = []; var y = window.scrollY; bDraw(); window.scrollTo(0, y); var i = document.getElementById('bren'); if (i) { i.focus(); i.select(); } });
+    on('#brenx', 'click', function () { BOARD.ren = ''; var y = window.scrollY; bDraw(); window.scrollTo(0, y); });
+    on('#brensave', 'click', function () {
+      var b = this, code = BOARD.ren, v = document.getElementById('bren').value.trim(), m = document.getElementById('brenmsg');
+      if (!bNumbered(code)) v = v.toUpperCase();
+      b.disabled = true; b.textContent = 'Saving…';
+      call('adminStandRename', adminReq({ src: r.src, date: r.date, from: code, to: v, hold: true })).then(function () {
+        BOARD.ren = ''; bReload('Renamed ' + bName(code) + ' to ' + v + '.');
+      }).catch(function (e) { b.disabled = false; b.textContent = 'Save'; bErr(e, 'brenmsg'); });
+    });
+    on('.brem', 'click', function () { BOARD.rem = this.getAttribute('data-code'); BOARD.ra = {}; BOARD.picked = []; var y = window.scrollY; bDraw(); window.scrollTo(0, y); });
+    on('#bremx', 'click', function () { BOARD.rem = ''; var y = window.scrollY; bDraw(); window.scrollTo(0, y); });
+    on('.bra', 'change', function () { BOARD.ra[this.getAttribute('data-key')] = this.value; });
+    on('#bbest', 'click', function () {
+      var st = r.stands.filter(function (s) { return s.code === BOARD.rem; })[0], used = {};
+      st.positions.forEach(function (p) { p.people.forEach(function (x) {
+        var best = null, all = bTargets(bType(p), st.code);
+        [true, false].forEach(function (same) { if (best) return; all.forEach(function (tg) { if (tg.same !== same) return; var o = tg.open - (used[tg.v] || 0); if (o > 0 && (!best || o > best.o)) best = { v: tg.v, o: o }; }); });   // same type first
+        if (best) { BOARD.ra[x.key] = best.v; used[best.v] = (used[best.v] || 0) + 1; }
+      }); });
+      var y = window.scrollY; bDraw(); window.scrollTo(0, y);
+    });
+    on('#bremgo', 'click', function () {
+      if (BOARD.remOf) { var f = BOARD.remOf; BOARD.remOf = null; return f(); }
+      var b = this, st = r.stands.filter(function (s) { return s.code === BOARD.rem; })[0], list = [];
+      BOARD.remOf = null;
+      st.positions.forEach(function (p) { p.people.forEach(function (x) { list.push({ key: x.key, name: x.name, phone: bPhone(x.phone), to: BOARD.ra[x.key] }); }); });
+      if (list.some(function (l) { return !l.to; })) return bErr(new Error('Pick where everyone goes (or tap Best fit).'), 'bremmsg');
+      var go = function (overfill) {
+        b.disabled = true; b.textContent = 'Saving a backup and moving ' + list.length + '…';
+        var i = 0, next = function () {
+          if (i >= list.length) {
+            return call('adminBoardRemove', adminReq({ src: r.src, date: r.date, code: st.code })).then(function (x) { BOARD.rem = ''; bReload(x.text); })
+              .catch(function (e) { b.disabled = false; b.textContent = 'Remove ' + bName(st.code); bErr(e, 'bremmsg'); });
+          }
+          var l = list[i], to = l.to.split('\u0001');
+          call('adminHubDo', adminReq({ op: 'move', key: l.key, src: r.src, date: r.date, task: to[1], overfill: !!overfill, hold: true })).then(function () {
+            BOARD.moved.push({ name: l.name, phone: l.phone, to: bName(to[0]) }); i++; next();
+          }).catch(function (e) {
+            list = list.slice(i);
+            if (/anyway and overfill it\?$/.test(e.message)) { b.disabled = false; b.textContent = 'Yes, overfill and remove'; bErr(e, 'bremmsg'); BOARD.remOf = function () { go(true); }; return; }
+            b.disabled = false; b.textContent = 'Try again'; bErr(e, 'bremmsg');
+          });
+        };
+        next();
+      };
+      if (!list.length) { twoTap(b, 'Tap again to remove ' + bName(st.code), function () { go(false); }); return; }
+      twoTap(b, 'Tap again: move ' + list.length + ' and remove ' + bName(st.code), function () { go(false); });
+    });
+    on('#bremcx', 'click', function () {
+      var b = this, code = BOARD.rem;
+      twoTap(b, 'Tap again to cancel ' + bName(code) + ' and its people', function () {
+        b.disabled = true; b.textContent = 'Canceling…';
+        call('adminBoardRemove', adminReq({ src: r.src, date: r.date, code: code, cancel: true })).then(function (x) { BOARD.rem = ''; bReload(x.text); })
+          .catch(function (e) { b.disabled = false; bErr(e, 'bremmsg'); });
+      });
+    });
+    on('#baddgo', 'click', function () {
+      var b = this, n = document.getElementById('baddn').value.trim();
+      if (!n) return bErr(new Error('Give the stand a name.'), 'baddmsg');
+      if (!bStands().some(function (s) { return bNumbered(s.code); })) n = n.toUpperCase();
+      b.disabled = true; b.textContent = 'Adding…';
+      call('adminBoardAdd', adminReq({ src: r.src, date: r.date, name: n, lead: +document.getElementById('baddl').value, permit: +document.getElementById('baddp').value, non: +document.getElementById('baddnp').value }))
+        .then(function (x) { bReload(x.text); }).catch(function (e) { b.disabled = false; b.textContent = 'Add'; bErr(e, 'baddmsg'); });
+    });
+    on('.bmt', 'click', function () {
+      var b = this, m = r.moves[+b.getAttribute('data-m')], c = glChunks(m)[+b.getAttribute('data-c')], nums = c.map(function (p) { return p.phone; });
+      call('adminStandMoveTexted', adminReq({ src: r.src, date: r.date, code: m.code, phones: nums })).catch(function () {});
+      b.className = 'btn sm bmt'; b.textContent = '✓ Texted';
+      bSms(nums, glMoveText(r, m, (adminSess() || {}).name));
+    });
+    on('#bmvt', 'click', function () {
+      var bm = BOARD.moved, ph = {}, by = {};
+      bm.forEach(function (x) { if (x.phone) ph[x.phone] = 1; (by[x.to] = by[x.to] || []).push(String(x.name).split(' ')[0]); });
+      var me = (adminSess() || {}).name;
+      var body = 'Hi all, this is ' + (me || 'the Edgewood Volunteer Hub') + ' with Edgewood Concessions Volunteers. Your stand for ' + r.name + ' ' + r.day + ' changed: ' +
+        Object.keys(by).map(function (k) { return by[k].join(' & ') + ' → ' + k; }).join(', ') + '. Same shift. Your Hub Next shift card has the details. Thanks!';
+      BOARD.textedMoved = true; this.textContent = '✓ Texted · text them again'; this.className = 'btn sm';
+      bSms(Object.keys(ph).slice(0, groupMax()), body);
+    });
+  }
+  var ROSTER_SWAP = null, ROSTER_PANEL = null;
+  /** Dec 19 (QA): an open roster panel (Move, Add, Time, Hand off, Remove, Rename, Split, Swap) closes on phone Back. */
+  function rosterPanel() {
+    if (ROSTER_PANEL && window.__hubSheet === ROSTER_PANEL) return;
+    var src = ROSTER.src, date = ROSTER.date;
+    ROSTER_PANEL = function () { ROSTER_PANEL = null; ROSTER_SWAP = null; state.keepY = window.scrollY; adminRoster(src, date); };
+    sheetOpen(ROSTER_PANEL);
+  }
+  /** Dec 19 (Nick): moves and swaps on the roster are tagged in place (no reload). Preview lists them; Save does them all,
+   *  then sends one email per person (held like the Stand board's). */
+  var ROSTER_STAGE = true, STAGED = [];
+  window.addEventListener('beforeunload', function (e) { if (window.__hubUnsaved) { e.preventDefault(); e.returnValue = ''; } });   // Dec 19 (QA): reload/close with tagged changes asks first
+  function stPos(key) { var o = null; (ROSTER.stands || []).forEach(function (st) { st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.key === key) o = { st: st, p: p, x: x }; }); }); }); return o; }
+  function stLabel(task) { var c = standOf(task); return (window.hubStandName ? window.hubStandName(c) : c) + ' · ' + String(task).replace(/^\([^)]*\)\s*/, ''); }
+  function rosterStage(it) {
+    var keys = [it.key, it.key2].filter(Boolean), clash = STAGED.filter(function (s) { return keys.indexOf(s.key) >= 0 || keys.indexOf(s.key2) >= 0; });
+    if (it.kind === 'swap' && clash.length) { stageDraw('Someone in that swap already has a change tagged. ✕ it first.'); return; }
+    var ks0 = { src: STAGED.src, date: STAGED.date, saved: STAGED.saved }; STAGED = STAGED.filter(function (s) { return clash.indexOf(s) < 0; }); Object.assign(STAGED, ks0);   // a new Move for the same person replaces the old one
+    var f = stPos(it.key); if (it.kind === 'move' && f && f.p.task === it.task) { stageDraw(); return; }   // moved back where they are = nothing to do
+    STAGED.push(it); stageDraw(); rosterPanelDone();
+  }
+  function swapBanner() {
+    var old = document.getElementById('rswban'); if (old) old.remove();
+    Array.prototype.forEach.call(document.querySelectorAll('.rswap'), function (b) { var on = ROSTER_SWAP && b.getAttribute('data-key') === ROSTER_SWAP.key; b.style.background = on ? '#2563eb' : ''; b.style.color = on ? '#fff' : ''; });
+    if (!ROSTER_SWAP) return;
+    var host = document.getElementById('rstage') || document.getElementById('act'); if (!host) return;
+    host.insertAdjacentHTML('beforebegin', '<div class="card" id="rswban" style="border:2px solid #2563eb;background:#eff6ff;position:sticky;top:0;z-index:6"><b>Swapping ' + esc(ROSTER_SWAP.name) + '</b> · tap <b>Swap</b> on the person to trade places with. <button class="btn sm" id="rswx2" style="width:auto">Cancel</button></div>');
+    document.getElementById('rswx2').onclick = function () { ROSTER_SWAP = null; swapBanner(); rosterPanelDone(); };
+  }
+  function stageDraw(warn, preview) {
+    Array.prototype.forEach.call(document.querySelectorAll('.stgchip'), function (c) { c.remove(); });
+    try { var sk = 'hubStage|' + STAGED.src + '|' + STAGED.date; if (STAGED.src) { if (STAGED.length) localStorage.setItem(sk, JSON.stringify(STAGED)); else localStorage.removeItem(sk); } } catch (e) {}
+    window.__hubUnsaved = STAGED.length;
+    var bar = document.getElementById('rstage'); if (!bar) return;
+    STAGED.forEach(function (it, i) {
+      [[it.key, it.kind === 'move' ? '→ ' + stLabel(it.task) : '⇄ swap with ' + it.name2], it.key2 ? [it.key2, '⇄ swap with ' + it.name] : null].forEach(function (pr) {
+        if (!pr) return; var b = document.querySelector('.rop[data-key="' + pr[0] + '"], .rswap[data-key="' + pr[0] + '"]'); if (!b) return;
+        var row = b.closest('.hrow') || b.parentNode.parentNode, at = row.querySelector('span') || row;
+        at.insertAdjacentHTML('beforeend', '<div class="small stgchip" style="margin-top:3px;display:inline-flex;align-items:center;gap:6px;border:1px dashed #2563eb;background:#eff6ff;color:#1e3a8a;border-radius:10px;padding:2px 8px"><b>' + esc(pr[1]) + '</b> <span class="muted">(not saved)</span><button class="stgx" data-i="' + i + '" title="Undo this change" style="border:0;background:none;color:#b91c1c;font-weight:bold;cursor:pointer;padding:0 2px">✕</button></div>');
+      });
+    });
+    if (!STAGED.length && !warn) { bar.innerHTML = ''; bar.style.display = 'none'; return; }
+    bar.style.display = '';
+    var n = STAGED.length, o = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="flex:1">✎ ' + n + ' change' + (n === 1 ? '' : 's') + ' not saved yet</b>' +
+      (n ? '<button class="btn sm primary" id="stgpv" style="width:auto">' + (preview ? 'Hide preview' : 'Preview') + '</button><button class="btn sm" id="stgclr" style="width:auto">Clear all</button>' : '') + '</div>' +
+      (warn ? '<p class="err small" style="margin:4px 0 0">' + esc(warn) + '</p>' : '');
+    if (preview && n) {
+      o += '<div id="stglist" style="margin-top:6px">' + STAGED.map(function (it, i) {
+        var f = stPos(it.key), g = it.key2 ? stPos(it.key2) : null;
+        if (it.kind === 'remove') return '<div class="small stgline" data-i="' + i + '" style="border-top:1px solid #bfdbfe;padding:5px 0">Then <b>remove ' + esc(it.name) + '</b> (it stays listed with Undo) <button class="stgx" data-i="' + i + '" style="border:0;background:none;color:#b91c1c;font-weight:bold;cursor:pointer">✕</button><div class="stgerr"></div></div>';
+        return '<div class="small stgline" data-i="' + i + '" style="border-top:1px solid #bfdbfe;padding:5px 0">' + (it.kind === 'move'
+          ? '<b>' + esc(it.name) + '</b>: ' + esc(f ? stLabel(f.p.task) : '?') + ' → <b>' + esc(stLabel(it.task)) + '</b>' + (it.overfill ? ' <span style="color:#b45309">(over the count)</span>' : '')
+          : '<b>' + esc(it.name) + '</b> (' + esc(f ? stLabel(f.p.task) : '?') + ') ⇄ <b>' + esc(it.name2) + '</b> (' + esc(g ? stLabel(g.p.task) : '?') + ')') +
+          '<div class="stgerr"></div></div>';
+      }).join('') + '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn primary sm" id="stgsave" style="width:auto">Save ' + n + ' change' + (n === 1 ? '' : 's') + ' and email them</button><button class="btn sm" id="stgback" style="width:auto">Keep editing</button></div>' +
+        '<p class="small muted" style="margin:4px 0 0">Each person gets one email with where they ended up.</p></div>';
+    }
+    bar.innerHTML = o;
+    Array.prototype.forEach.call(document.querySelectorAll('.stgx'), function (x) { x.onclick = function () { STAGED.splice(+x.getAttribute('data-i'), 1); stageDraw('', !!document.getElementById('stglist')); }; });
+    var $ = function (id) { return document.getElementById(id); };
+    if ($('stgpv')) $('stgpv').onclick = function () { stageDraw('', !preview); };
+    if ($('stgback')) $('stgback').onclick = function () { stageDraw(); };
+    if ($('stgclr')) $('stgclr').onclick = function () { var b = this; twoTap(b, 'Tap again to clear all', function () { STAGED.length = 0; stageDraw(); }); };
+    if ($('stgsave')) $('stgsave').onclick = function () { stageSave(this); };
+  }
+  function stageSave(b) {
+    var src = ROSTER.src, date = ROSTER.date, i = 0, done = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('#hub p.ok'), function (x) { x.remove(); });   // an old "Saved…" line would look finished
+    var sv0 = STAGED.saved; STAGED.sort(function (a, c) { return (a.kind === 'remove') - (c.kind === 'remove'); }); STAGED.saved = sv0;   // removes go last
+    b.disabled = true;
+    var stop = function (it, idx, e) {
+      var sv = STAGED.saved || 0; stageDraw(sv ? sv + ' saved so far. Fix the one below, then Save the rest.' : '', true); STAGED.saved = sv;   // redraw so lines match what's left
+      b = document.getElementById('stgsave'); if (b) b.textContent = 'Save ' + STAGED.length + ' change' + (STAGED.length === 1 ? '' : 's');
+      var line = document.querySelector('.stgline[data-i="' + idx + '"] .stgerr'); if (!line) return;
+      var html = '<p class="err small" style="margin:2px 0">' + esc(e.message) + '</p>';
+      if (/type a reason/i.test(e.message)) html += '<input class="stgrsn" maxlength="200" placeholder="Reason (logged)" style="width:100%;box-sizing:border-box;margin:2px 0;font-size:16px">';
+      if (/anyway and overfill it\?$/.test(e.message)) html += '<label class="small"><input type="checkbox" class="stgovf" style="width:auto;margin:0 4px 0 0">Yes, overfill it</label>';
+      line.innerHTML = html;
+      var ri = line.querySelector('.stgrsn'), ov = line.querySelector('.stgovf');
+      if (ri) ri.oninput = function () { it.reason = ri.value.trim(); };
+      if (ov) ov.onchange = function () { it.overfill = ov.checked; };
+    };
+    var next = function () {
+      if (i >= STAGED.length) {
+        done = STAGED.saved || done; STAGED.length = 0; STAGED.saved = 0; try { localStorage.removeItem('hubStage|' + src + '|' + date); } catch (e) {} window.__hubUnsaved = 0;
+        return call('adminHubDo', adminReq({ op: 'boardSend', src: src, date: date })).then(function (x) { finish(x.text); }).catch(function () { finish(''); });
+      }
+      var it = STAGED[i]; b.textContent = 'Saving ' + (i + 1) + ' of ' + STAGED.length + '…';
+      if (it.kind === 'remove') return call('adminBoardRemove', adminReq({ src: src, date: date, code: it.code, cancel: true, reason: 'Stand removed' })).then(function () { STAGED.splice(i, 1); done++; STAGED.saved = (STAGED.saved || 0) + 1; next(); })
+        .catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); stop(it, i, e); });
+      var body = it.kind === 'move' ? { op: 'move', key: it.key, src: src, date: date, task: it.task, note: it.note || '', reason: it.reason || '', overfill: !!it.overfill, hold: true }
+        : { op: 'swap', key: it.key, key2: it.key2, reason: it.reason || '', hold: true };
+      call('adminHubDo', adminReq(body)).then(function () { STAGED.splice(i, 1); done++; STAGED.saved = (STAGED.saved || 0) + 1; next(); })
+        .catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); stop(it, i, e); });
+    };
+    var finish = function (txt) { state.keepY = window.scrollY; homeC(true); adminRoster(src, date, 'Saved ' + done + ' change' + (done === 1 ? '' : 's') + '. ' + (txt || '')); };
+    // retry after a stop: the remaining items start from the top again
+    i = 0; next();
+  }
+  function rosterPanelDone() { if (ROSTER_PANEL && window.__hubSheet === ROSTER_PANEL && !ROSTER_SWAP) { var f = ROSTER_PANEL; ROSTER_PANEL = null; sheetDone(f); } }
+  /** Dec 19 (Nick): the roster is the one screen for a game: rename, remove and add stands, and swap two people, right here. */
+  function rosterStandTools(r, src, date) {
+    var back = function (msg) { homeC(true); state.keepY = window.scrollY; adminRoster(src, date, msg); };
+    var fail = function (e, el) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); if (el) { el.className = 'err'; el.textContent = e.message; } };
+    on('.rsren', 'click', function () {
+      var code = this.getAttribute('data-code'), box = document.getElementById('rsbox-' + code), numbered = /^S\d{4,5}$/i.test(code);
+      if (box.innerHTML) { box.innerHTML = ''; return; }
+      rosterPanel();
+      box.innerHTML = '<div style="display:flex;gap:6px;margin:6px 0"><input class="rsn" maxlength="' + (numbered ? 24 : 6) + '" value="' + esc(window.hubStandName ? window.hubStandName(code) : code) + '" style="flex:1;font-size:16px;margin:0"><button class="btn sm primary rsgo" style="width:auto">Save name</button></div>' +
+        '<p class="small muted rsm" style="margin:0">Only the name changes. Everyone keeps their spot and gets a short email; a text-the-crew button shows up after.</p>';
+      var inp = box.querySelector('.rsn'); inp.focus(); inp.select();
+      box.querySelector('.rsgo').onclick = function () {
+        var b = this, v = inp.value.trim(); if (!numbered) v = v.toUpperCase();
+        b.disabled = true; b.textContent = 'Saving…';
+        call('adminStandRename', adminReq({ src: src, date: date, from: code, to: v })).then(function (x) { back('Renamed to ' + v + '.'); })
+          .catch(function (e) { b.disabled = false; b.textContent = 'Save name'; fail(e, box.querySelector('.rsm')); });
+      };
+    });
+    on('.rsrem', 'click', function () {
+      var code = this.getAttribute('data-code'), box = document.getElementById('rsbox-' + code), nm = window.hubStandName ? window.hubStandName(code) : code, n = 0;
+      r.stands.forEach(function (st) { if (st.code === code) st.positions.forEach(function (p) { n += p.people.length; }); });
+      if (box.innerHTML) { box.innerHTML = ''; return; }
+      rosterPanel();
+      // Dec 19 (Nick): remove always leaves an undo. The stand stays in the list, marked removed, with "Undo: put it back".
+      box.innerHTML = '<div style="border:1px solid #fecaca;background:#fef2f2;color:#1f2937;border-radius:10px;padding:8px;margin:6px 0">' +
+        '<b>Remove ' + esc(nm) + '?</b> ' + (n ? n + ' still on it. Best fit moves them to open spots on other stands (same position first, they get one email each), or cancel their spots.' : 'Nobody is on it.') + ' You can <b>Undo</b>.' +
+        '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' + (n ? '<button class="btn sm primary rsbest" style="width:auto">✦ Best fit: move ' + n + ', then remove (Preview first)</button>' : '') + '<button class="btn sm rscx" style="width:auto;color:#b91c1c">Remove ' + esc(nm) + (n ? ' and cancel ' + n + ' spot' + (n === 1 ? '' : 's') : '') + '</button></div>' +
+        '<button class="btn sm rsno" style="width:auto;margin-top:6px">Keep it</button><p class="small rsm" style="margin:4px 0 0"></p></div>';
+      box.querySelector('.rsno').onclick = function () { box.innerHTML = ''; rosterPanelDone(); };
+      var go = function (b, cancel, label) {
+        twoTap(b, label, function () {
+          b.disabled = true; b.textContent = 'Removing…';
+          call('adminBoardRemove', adminReq({ src: src, date: date, code: code, cancel: cancel, reason: 'Stand removed' })).then(function (x) { back(nm + ' removed. It stays in the list: tap Undo to put it back.'); }).catch(function (e) { b.disabled = false; fail(e, box.querySelector('.rsm')); });
+        });
+      };
+      var bb = box.querySelector('.rsbest');
+      if (bb) bb.onclick = function () {
+        var used = {}, plan = [], left = [], st0 = r.stands.filter(function (s) { return s.code === code; })[0];
+        var tg = []; r.stands.forEach(function (s) { if (s.code === code || s.canceled) return; s.positions.forEach(function (p) { tg.push({ task: p.task, code: s.code, t: bType(p), open: p.q - p.people.length }); }); });
+        st0.positions.forEach(function (p) { var t = bType(p); p.people.forEach(function (x) {
+          var best = null; [true, false].forEach(function (same) { if (best) return; tg.forEach(function (g) { if ((g.t === t) !== same) return; var o = g.open - (used[g.task] || 0); if (o > 0 && (!best || o > best.o)) best = { g: g, o: o }; }); });
+          var over = false;
+          if (!best) tg.forEach(function (g) { if (g.t !== t) return; var o = g.open - (used[g.task] || 0); if (!best || o > best.o) { best = { g: g, o: o }; over = true; } });   // Dec 19: nowhere open: same position, over the count (shown in Preview)
+          if (best) { used[best.g.task] = (used[best.g.task] || 0) + 1; plan.push({ key: x.key, name: x.name, task: best.g.task, to: best.g.code, over: over }); } else left.push(x.name);
+        }); });
+        var m = box.querySelector('.rsm');
+        if (left.length) { m.className = 'small err rsm'; m.textContent = 'Not enough open spots on other stands for ' + left.join(', ') + '. Move them by hand first (Move lets you go over), then Remove.'; return; }
+        // Dec 19 (QA): Best fit tags the moves and the remove for Preview (nothing saved halfway); Save does the moves, then the remove
+        plan.forEach(function (q) { rosterStage({ kind: 'move', key: q.key, name: q.name, task: q.task, overfill: q.over }); });
+        rosterStage({ kind: 'remove', key: 'rem|' + code, code: code, name: nm });
+        box.innerHTML = ''; stageDraw('', true); var sb = document.getElementById('rstage'); if (sb) sb.scrollIntoView({ block: 'nearest' });
+        if (false) twoTap(bb, 'Tap again: move ' + plan.length + ' and remove ' + nm, function () {
+          var i = 0; bb.disabled = true;
+          var next = function () {
+            if (i >= plan.length) return call('adminBoardRemove', adminReq({ src: src, date: date, code: code, cancel: true, reason: 'Stand removed' })).then(function () { back('Moved ' + plan.length + ' (Best fit) and removed ' + nm + '. It stays in the list: tap Undo to put it back (people stay where they were moved).'); }).catch(function (e) { bb.disabled = false; fail(e, m); });
+            bb.textContent = 'Moving ' + (i + 1) + ' of ' + plan.length + '…';
+            call('adminHubDo', adminReq({ op: 'move', key: plan[i].key, src: src, date: date, task: plan[i].task })).then(function () { i++; next(); })
+              .catch(function (e) { bb.disabled = false; bb.textContent = 'Try again'; plan = plan.slice(i); i = 0; fail(e, m); });
+          };
+          next();
+        });
+      };
+      var c = box.querySelector('.rscx');
+      c.onclick = function () { go(c, true, 'Tap again to remove ' + nm); };
+    });
+    on('.rsundo', 'click', function () {
+      var b = this, code = b.getAttribute('data-code');
+      b.disabled = true; b.textContent = 'Putting it back…';
+      call('adminBoardRemove', adminReq({ src: src, date: date, code: code, restore: true })).then(function (x) { back(x.text); })
+        .catch(function (e) { b.disabled = false; b.textContent = 'Undo: put it back'; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); var bx = document.getElementById('rsbox-' + code); if (bx) { bx.className = 'rsbox err'; bx.textContent = e.message; } });
+    });
+    on('#raddgo', 'click', function () {
+      var b = this, n = document.getElementById('raddn').value.trim(), m = document.getElementById('raddmsg');
+      if (!n) return fail(new Error('Give the stand a name.'), m);
+      if (!r.stands.some(function (st) { return /^S\d{4,5}$/i.test(st.code); })) n = n.toUpperCase();
+      b.disabled = true; b.textContent = 'Adding…';
+      call('adminBoardAdd', adminReq({ src: src, date: date, name: n, lead: +document.getElementById('raddl').value, permit: +document.getElementById('raddp').value, non: +document.getElementById('raddnp').value }))
+        .then(function (x) { state.keepY = null; homeC(true); adminRoster(src, date, x.text + ' Next: tap Move on each person who goes there and pick ' + n + ' from the list (or use Swap).'); }).catch(function (e) { b.disabled = false; b.textContent = 'Add stand'; fail(e, m); });
+    });
+    on('#rswx', 'click', function () { ROSTER_SWAP = null; swapBanner(); });
+    on('.rswap', 'click', function () {
+      var key = this.getAttribute('data-key'), name = this.getAttribute('data-name');
+      if (!ROSTER_SWAP || ROSTER_SWAP.src !== src || ROSTER_SWAP.date !== date || ROSTER_SWAP.key === key) {
+        ROSTER_SWAP = ROSTER_SWAP && ROSTER_SWAP.key === key ? null : { key: key, name: name, src: src, date: date };
+        if (ROSTER_SWAP) rosterPanel();
+        swapBanner(); return;   // Dec 19 (Nick): no reload, just the banner
+      }
+      if (ROSTER_STAGE !== false) { var a0 = ROSTER_SWAP; ROSTER_SWAP = null; swapBanner(); rosterStage({ kind: 'swap', key: a0.key, name: a0.name, key2: key, name2: name }); return; }
+      var a = ROSTER_SWAP, b = this; b.disabled = true; b.textContent = 'Swapping…';
+      var doSwap = function (reason, btn, label) {
+        call('adminHubDo', adminReq({ op: 'swap', key: a.key, key2: key, reason: reason || '' })).then(function (x) { ROSTER_SWAP = null; back(x.text + ' Each gets a short email.'); })
+          .catch(function (e) {
+            btn.disabled = false; btn.textContent = label; fail(e, document.getElementById('rswmsg')); var m = document.getElementById('rswmsg'); if (m) m.scrollIntoView({ block: 'center' });
+            if (/type a reason/i.test(e.message)) {   // Dec 19 (QA): paperwork missing: same reason box as Move, then retry the swap
+              document.getElementById('rswr').style.display = ''; var ri = document.getElementById('rswreason'); ri.focus();
+              document.getElementById('rswgo').onclick = function () { var g = this, v = ri.value.trim(); if (v.length < 3) { ri.focus(); return; } g.disabled = true; g.textContent = 'Swapping…'; doSwap(v, g, 'Swap anyway'); };
+            }
+          });
+      };
+      doSwap('', b, 'Swap');
+    });
+  }
   function adminRoster(src, date, flash) {
     adminUrl({ hub: src, d: date });
     state.page = 'Portal admin roster'; spinner('Loading roster…');
     memoCall('adminHubRoster', adminReq({ src: src, date: date }), src + '|' + date).then(function (r) {
-      ROSTER = r;
-      var o = adminBar() + '<div class="card"><div class="row"><button class="btn sm" id="rback">← Back</button><b>' + esc(r.name) + ' · ' + esc(r.day) + '</b><span class="small muted">' +
+      ROSTER = r; rosterPanelDone();   // a fresh roster = any panel is closed; drop its Back entry
+      var o = adminBar() + '<div class="card"><div class="row"><button class="btn sm" id="rback">← Back</button><b>' + esc(r.name) + ' · ' + esc(r.day) + '</b>' + (adminLevel() >= 2 ? '<button class="btn sm primary" id="rboard">Stand board</button>' : '') + '<span class="small muted">' +
         ({ open: 'Open', locked: 'Locked', notyet: 'Not open yet' }[r.state] || r.state) + '</span></div>' + (r.lockLabel ? '<p class="small muted">Sign-up closes ' + esc(r.lockLabel) + '</p>' : '') + '<p class="small muted" style="margin:6px 0 0">Kept 2 minutes. <a href="#" class="memore">Refresh now</a></p>' +
-        (flash ? '<p class="ok" style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<div id="act"></div></div>';
+        (flash ? '<p class="ok" style="color:#1e7e34;font-weight:bold">' + esc(flash) + '</p>' : '') + '<div id="act"></div></div>' +
+        '<div class="card stgbar" id="rstage" style="display:none;border:2px dashed #2563eb;background:#eff6ff;color:#1f2937;position:sticky;top:0;z-index:5"></div>';
       var rc = reachOf(r), canAnn = adminLevel() >= 2;
       // Dec 16 (78): special announcement for everyone at this game (blank = none)
       if (canAnn || r.announce) o += '<div class="card" style="border:1px solid #F59E0B;background:#fffbeb"><b>📣 Announcement for everyone at this game</b>' +
         (canAnn ? '<textarea class="anntxt" data-code="" maxlength="1000" rows="3" placeholder="Blank = none. Shows at the top of everyone\'s next shift, on the board, in sign-up emails and the calendar." style="width:100%;box-sizing:border-box;margin-top:6px">' + esc(r.announce || '') + '</textarea><button class="btn sm annsave" data-code="">Save announcement</button>'
           : '<div class="small" style="white-space:pre-wrap">' + esc(r.announce) + '</div>') + '</div>';
       o += reachCard(rc, r);
+      if (adminLevel() >= 3) o += '<div class="card"><b>Add a stand</b><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:end"><input id="raddn" maxlength="24" placeholder="Name, like 5E or North Grill" style="flex:1;min-width:160px;font-size:16px;margin:0">' +
+        '<label class="small">Lead<select id="raddl"><option>1</option><option>0</option></select></label><label class="small">Permit<input id="raddp" type="number" min="0" max="20" value="2" style="width:4em"></label>' +
+        '<label class="small">Non-permit<input id="raddnp" type="number" min="0" max="20" value="3" style="width:4em"></label><button class="btn sm primary" id="raddgo" style="width:auto">Add stand</button></div>' +
+        '<p class="small muted" id="raddmsg" style="margin:4px 0 0">Opens for sign-up right away. Then Move people in.</p></div>';
+      // Dec 19: the swap banner is drawn by swapBanner() (no reload)
       r.stands.forEach(function (st) {
         var sn = rc.byStand[st.code] || [];
         o += '<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + esc(st.code) + (st.canceled ? ' <span class="err">canceled' + (st.why ? ': ' + esc(st.why) : '') + '</span>' : '') +
-          (!st.canceled && sn.length ? '<a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '">Text this stand (' + sn.length + ')</a>' : '') + '</h2>';
-        o += rosterSpots(st, adminLevel() >= 2, rc);   // Dec 10 (75)
+          '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + (!st.canceled && sn.length ? '<a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '">Text this stand (' + sn.length + ')</a>' : '') +
+          (!st.canceled && adminLevel() >= 2 ? '<button class="btn sm rsplit" data-code="' + esc(st.code) + '">' + ((st.spots || []).length ? 'Edit split' : 'Split') + '</button>' : '') +
+          (!st.canceled && adminLevel() >= 3 ? '<button class="btn sm rsren" data-code="' + esc(st.code) + '">Rename</button><button class="btn sm rsrem" data-code="' + esc(st.code) + '" style="color:#b91c1c">Remove</button>' : '') +
+          (st.canceled && adminLevel() >= 3 ? '<button class="btn sm primary rsundo" data-code="' + esc(st.code) + '" style="width:auto">Undo: put it back</button>' : '') + '</span></h2>' +
+          '<div class="rsbox" id="rsbox-' + esc(st.code) + '"></div>' +
+          (!st.canceled && adminLevel() >= 2 && !st.positions.some(function (p) { return p.people.length; }) ? '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e"><b>Empty.</b> Tap <b>Move</b> on someone and pick ' + esc(window.hubStandName ? window.hubStandName(st.code) : st.code) + '.</div>' : '');   // Dec 19 (Nick): one screen per game: rename / remove / add stands right on the roster
+        o += '<div class="rspw" data-code="' + esc(st.code) + '">' + rosterSpots(st, adminLevel() >= 2, rc) + '</div>';   // Dec 10 (75); Dec 19: wrapper so a Location pick redraws it in place
         var sa = (r.standAnn || {})[st.code] || '';   // Dec 16 (78): the stand's announcement (the lead's, or set here)
         if (!st.canceled && (canAnn || sa)) o += '<details style="margin:6px 0"' + (sa ? ' open' : '') + '><summary class="small" style="cursor:pointer;color:#b45309;font-weight:bold">📣 Stand announcement' + (sa ? '' : ' (none)') + '</summary>' +
           (canAnn ? '<textarea class="anntxt" data-code="' + esc(st.code) + '" maxlength="1000" rows="2" placeholder="Blank = none. Only this stand\'s crew sees it." style="width:100%;box-sizing:border-box;margin-top:4px">' + esc(sa) + '</textarea><button class="btn sm annsave" data-code="' + esc(st.code) + '">Save</button>'
@@ -2818,6 +3518,7 @@
               (x.co ? '<div class="small" style="color:#b45309;font-weight:bold">CO-LEAD</div>' : '') +
               (x.custom ? '<div class="small" style="color:#b45309;font-weight:bold">Custom time ' + esc(x.custom) + '</div>' : '') + spotSel(st, x, adminLevel() >= 2) + rosterReq(x, !st.canceled && adminLevel() >= 2) + '</span>' +
               (st.canceled || adminLevel() < 2 ? '' : '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm rop" data-op="move" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Move</button>' +
+              '<button class="btn sm rswap" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '"' + (ROSTER_SWAP && ROSTER_SWAP.key === x.key ? ' style="background:#2563eb;color:#fff"' : '') + '>Swap</button>' +
               '<button class="btn sm rop" data-op="hand" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Hand off</button>' +
               (p.start ? '<button class="btn sm rop" data-op="time" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '" data-task="' + esc(p.task) + '">Time</button>' : '') +
               '<button class="btn sm rop" data-op="remove" data-key="' + esc(x.key) + '" data-name="' + esc(x.name) + '">Remove</button></span>') + '</div>';
@@ -2828,22 +3529,79 @@
         o += '</div>';
       });
       h(o + footer()); wireAdminBar();
+      if (state.keepY != null) { var ky = state.keepY; state.keepY = null; setTimeout(function () { window.scrollTo(0, ky); }, 0); }   // Dec 19: stay where you were after a change
       on('#rback', 'click', adminSearch);
+      on('#rboard', 'click', function () { adminBoard(src, date); });   // Dec 18 (81)
       if (state.canManage) {
         document.getElementById('act').insertAdjacentHTML('beforebegin', '<button class="btn sm" id="redit" style="margin-bottom:6px">Edit stands and times</button>');
         on('#redit', 'click', function () { adminManage(src.replace(/^hub:\s*/i, ''), date); });
       }
       wireReach(rc, r);
-      on('.rop', 'click', function () { adminAct(this.getAttribute('data-op'), this.getAttribute('data-key'), this.getAttribute('data-name'), this.getAttribute('data-task')); });
-      var rdo = function (b, body, busy) {   // Dec 2: co-lead + time requests
+      on('.rop', 'click', function () {
+        // Dec 19 (Nick): the panel opens right under this person (not at the top), so you stay in place; Back closes it.
+        var act = document.getElementById('act'), row = this.closest('.hrow') || (this.closest('.rsrow') || this.parentNode);
+        if (act && row && row.parentNode) row.parentNode.insertBefore(act, row.nextSibling);
+        rosterPanel();
+        adminAct(this.getAttribute('data-op'), this.getAttribute('data-key'), this.getAttribute('data-name'), this.getAttribute('data-task')); });
+      rosterStandTools(r, src, date);
+      if (!STAGED) STAGED = [];   // (declared further down the file than the first roster render)
+      var restored = false;
+      if (STAGED.src !== src || STAGED.date !== date) {   // tags belong to one game; Dec 19 (QA): kept on this device until saved or cleared
+        STAGED = []; try { STAGED = JSON.parse(localStorage.getItem('hubStage|' + src + '|' + date) || '[]') || []; } catch (e) { STAGED = []; }
+        STAGED = STAGED.filter(function (it) { return it.kind === 'remove' || stPos(it.key); });   // someone who left since: drop their tag
+        restored = STAGED.length > 0;
+      }
+      STAGED.src = src; STAGED.date = date; stageDraw(restored ? 'Your tagged changes from before are still here (not saved). Preview to save them, or Clear all.' : ''); swapBanner();
+      var rdo = function (b, body, busy, say) {   // Dec 2: co-lead + time requests. say = the message to show instead of the server's
         b.disabled = true; var t0 = b.textContent; if (busy) b.textContent = busy;
-        call('adminHubDo', adminReq(body)).then(function (x) { adminRoster(ROSTER.src, ROSTER.date, x.text); })
+        call('adminHubDo', adminReq(body)).then(function (x) { state.keepY = window.scrollY; adminRoster(ROSTER.src, ROSTER.date, say || x.text); })
           .catch(function (e) { b.disabled = false; if (busy) b.textContent = t0; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); alertBox(e.message); });
       };
       var alertBox = function (m) { var a = document.getElementById('act'); a.innerHTML = '<p class="err">' + esc(m) + '</p>'; a.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
       on('.annsave', 'click', function () { var c = this.getAttribute('data-code'), t = document.querySelector('.anntxt[data-code="' + c + '"]'); rdo(this, { op: 'announce', src: ROSTER.src, date: ROSTER.date, code: c, text: t ? t.value : '' }, 'Saving…'); });   // Dec 16 (78)
-      on('.spsel', 'change', function () { var v = this.value, was = this.getAttribute('data-was'); if (v === was) return; rdo(this, { op: 'spot', key: this.getAttribute('data-key'), spot: v }); });   // Dec 10 (75)
-      on('.spsave', 'click', function () { var c = this.getAttribute('data-code'), inp = document.querySelector('.spnames[data-code="' + c + '"]'); rdo(this, { op: 'spots', src: ROSTER.src, date: ROSTER.date, code: c, spots: inp ? inp.value : '' }, 'Saving…'); });
+      on('.spsel', 'change', function () {   // Dec 10 (75). Dec 19 (Nick): saves in place, no reload, so you can set a whole crew in a row
+        var sel = this, v = sel.value, was = sel.getAttribute('data-was'); if (v === was) return;
+        var tag = sel.parentNode.querySelector('.spok'); if (!tag) { tag = document.createElement('span'); tag.className = 'spok small'; tag.style.marginLeft = '6px'; sel.parentNode.appendChild(tag); }
+        sel.disabled = true; tag.style.color = '#6b7280'; tag.textContent = 'Saving…';
+        call('adminHubDo', adminReq({ op: 'spot', key: sel.getAttribute('data-key'), spot: v })).then(function () {
+          sel.disabled = false; sel.setAttribute('data-was', v); tag.style.color = '#16a34a'; tag.textContent = '✓ Saved'; homeC(true);
+          // Dec 19 (QA): redraw the SPLIT INTO line (counts, lead, Best fit) in place
+          var f = stPos(sel.getAttribute('data-key')); if (f) { f.x.spot = v; var w = document.querySelector('.rspw[data-code="' + f.st.code + '"]');
+            if (w) { var ed = w.querySelector('.spedit'), tmp = document.createElement('div'); tmp.innerHTML = rosterSpots(f.st, adminLevel() >= 2, reachOf(ROSTER));
+              var ned = tmp.querySelector('.spedit'); if (ed && ned) ned.parentNode.replaceChild(ed, ned); w.innerHTML = ''; while (tmp.firstChild) w.appendChild(tmp.firstChild);
+              Array.prototype.forEach.call(w.querySelectorAll('.spbest'), function (bb) { bb.addEventListener('click', spBest); }); } }
+        }).catch(function (e) { sel.disabled = false; sel.value = was; tag.style.color = '#b91c1c'; tag.textContent = e.message; if (/expired|sign in with google/i.test(e.message)) adminFail(e); });
+      });
+      on('.spundo', 'click', function () {
+        var b = this, u = state.splitUndo; if (!u) return; b.disabled = true; b.textContent = 'Putting it back…';
+        call('adminHubDo', adminReq({ op: 'spots', src: ROSTER.src, date: ROSTER.date, code: u.code, spots: u.spots, need: u.need })).then(function () {
+          var i = 0, next = function () {
+            if (i >= u.picks.length) { state.splitUndo = null; state.keepY = window.scrollY; homeC(true); return adminRoster(ROSTER.src, ROSTER.date, 'Split is back, with everyone\'s location.'); }
+            call('adminHubDo', adminReq({ op: 'spot', key: u.picks[i].key, spot: u.picks[i].spot })).then(function () { i++; next(); }).catch(function () { i++; next(); });   // someone who left the stand since: skip them
+          };
+          next();
+        }).catch(function (e) { b.disabled = false; b.textContent = 'Undo: split it again'; if (/expired|sign in with google/i.test(e.message)) adminFail(e); else b.insertAdjacentHTML('afterend', '<p class="err small">' + esc(e.message) + '</p>'); });
+      });
+      var spBest = function () {
+        var b = this, c = b.getAttribute('data-code'), st = r.stands.filter(function (x) { return x.code === c; })[0]; if (!st) return;
+        var ppl = []; st.positions.forEach(function (p) { p.people.forEach(function (x) { ppl.push({ key: x.key, t: bType(p), spot: x.spot || '' }); }); });
+        var plan = locBestFit(st.spots || [], st.need || {}, ppl), i = 0; if (!plan.length) return;
+        b.disabled = true;
+        var next = function () {
+          if (i >= plan.length) { state.keepY = window.scrollY; homeC(true); return adminRoster(ROSTER.src, ROSTER.date, 'Best fit placed ' + plan.length + '. Change anyone with the Location under their name.'); }
+          b.textContent = 'Placing ' + (i + 1) + ' of ' + plan.length + '…';
+          call('adminHubDo', adminReq({ op: 'spot', key: plan[i].key, spot: plan[i].spot })).then(function () { i++; next(); })
+            .catch(function (e) { b.disabled = false; b.textContent = '✦ Best fit (try again)'; if (/expired|sign in with google/i.test(e.message)) adminFail(e); else b.insertAdjacentHTML('afterend', '<p class="err small">' + esc(e.message) + '</p>'); });
+        };
+        next();
+      };
+      on('.spbest', 'click', spBest);
+      on('.rsplit', 'click', function () {
+        var c = this.getAttribute('data-code'), st = r.stands.filter(function (x) { return x.code === c; })[0]; if (!st) return;
+        rosterPanel();
+        rosterSplit(st, function (b, spots, need, say) { rdo(b, { op: 'spots', src: ROSTER.src, date: ROSTER.date, code: c, spots: spots, need: need }, 'Saving…', say); });
+        var bx = document.getElementById('sped-' + c); if (bx && bx.innerHTML) { var f = bx.querySelector('.spn'); if (f) f.focus(); }
+      });
       on('.cosel', 'change', function () { var v = this.value, was = this.getAttribute('data-was'); if (v === was) return; rdo(this, { op: 'colead', key: v || was || this.getAttribute('data-ref'), target: v }); });
       on('.rtq', 'click', function () {
         var b = this, yes = b.getAttribute('data-a') === '1';
@@ -2865,12 +3623,12 @@
       '<input id="trsn" placeholder="Why (e.g. can\'t get there until 5:30, OK\'d by Nick). Logged.">' +
       '<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn primary sm" id="tgo">Save time</button>' + (x.custom ? '<button class="btn sm" id="tclr">Back to ' + esc(p.time) + '</button>' : '') + '<button class="btn sm" id="tno">Cancel</button></div>' +
       '<p class="err" id="tmsg" style="color:#b91c1c"></p><p class="small" style="color:#4b5563">Stamped "Admin – ' + esc((adminSess() || {}).name || 'you') + '", logged, and emailed to ' + esc(name.split(' ')[0]) + '.</p></div>';
-    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     var $ = function (id) { return document.getElementById(id); };
     $('tno').onclick = function () { box.innerHTML = ''; };
     var send = function (b, body) {
       b.disabled = true; var t0 = b.textContent; b.textContent = 'Saving…'; $('tmsg').textContent = '';
-      call('adminHubDo', adminReq(Object.assign({ op: 'time', key: key }, body))).then(function (r) { adminRoster(ROSTER.src, ROSTER.date, r.text); })
+      call('adminHubDo', adminReq(Object.assign({ op: 'time', key: key }, body))).then(function (r) { state.keepY = window.scrollY; adminRoster(ROSTER.src, ROSTER.date, r.text); })
         .catch(function (e) { b.disabled = false; b.textContent = t0; if (/expired|sign in with google/i.test(e.message)) return adminFail(e); $('tmsg').textContent = e.message; });
     };
     $('tgo').onclick = function () { send(this, { start: $('tst').value, end: $('ten').value, reason: $('trsn').value }); };
@@ -2896,7 +3654,7 @@
     html += '<input id="anote" placeholder="Note (optional, goes in the log' + (op === 'remove' ? ' and their email' : '') + ')">' +
       '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary sm" id="ago">' + esc({ remove: 'Remove', move: 'Move', hand: 'Hand off', add: 'Add' }[op]) + '</button><button class="btn sm" id="ano">Cancel</button></div>' +
       '<p class="err" id="amsg"></p><p class="small muted">Stamped "Admin – ' + esc((adminSess() || {}).name || 'you') + '", logged, and emailed to the people affected.</p></div>';
-    box.innerHTML = html; box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.innerHTML = html; box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     var $ = function (id) { return document.getElementById(id); };
     $('ano').onclick = function () { box.innerHTML = ''; };
     if (needPerson) {
@@ -2928,7 +3686,7 @@
         var s = '<optgroup label="' + esc(r.name + ' · ' + r.day) + '">';
         r.stands.forEach(function (st) { if (st.canceled) return; st.positions.forEach(function (p) {
           var open = p.q - p.people.length;
-          s += '<option value="' + esc(r.src + '\u0001' + r.date + '\u0001' + p.task) + '">' + esc(p.task + ' · ' + (open > 0 ? open + ' open' : 'full (you can overfill)')) + '</option>';   // Dec 16: admins may overfill
+          s += '<option value="' + esc(r.src + '\u0001' + r.date + '\u0001' + p.task) + '">' + esc((p.lead ? p.task.replace(/\)\s.*$/, ') Stand Lead') : p.task) + ' · ' + (open > 0 ? open + ' open' : 'full (you can overfill)')) + '</option>';   // Dec 16: admins may overfill
         }); });
         return s + '</optgroup>';
       };
@@ -2952,7 +3710,11 @@
       if (multi) { if (!picks.length) { $('amsg').textContent = 'Search for and tap at least one volunteer.'; return; } }
       else if (needPerson) { if (!pick.pid) { $('amsg').textContent = 'Search for and pick a volunteer.'; return; } body.pid = pick.pid; }
       if (op === 'add') { body.src = ROSTER.src; body.date = ROSTER.date; body.task = task; }
-      if (needSpot) { var v = $('aspot').value; if (!v) { $('amsg').textContent = 'Pick where to move them.'; return; } v = v.split('\u0001'); body.src = v[0]; body.date = v[1]; body.task = v[2]; }
+      if (needSpot) { var v = $('aspot').value; if (!v) { $('amsg').textContent = 'Pick where to move them.'; return; } v = v.split('\u0001'); body.src = v[0]; body.date = v[1]; body.task = v[2];
+        if (v[0] === ROSTER.src && v[1] === ROSTER.date) {   // Dec 19 (Nick): moves on this game are tagged, not saved; Preview saves them all at once
+          rosterStage({ kind: 'move', key: key, name: name, task: v[2], note: body.note, reason: $('arsn') ? $('arsn').value : '' });
+          box.innerHTML = ''; rosterPanelDone(); return;
+        } }
       if ($('acr')) body.credit = $('acr').value;
       if ($('aovl')) body.ovLead = $('aovl').checked;
       if ($('arsn')) body.reason = $('arsn').value;
@@ -2962,7 +3724,7 @@
         var done = [], fails = [], i = 0;
         var next = function () {
           if (i >= picks.length) {
-            if (!fails.length) return adminRoster(ROSTER.src, ROSTER.date, done.join(' '));
+            if (!fails.length) { state.keepY = window.scrollY; return adminRoster(ROSTER.src, ROSTER.date, done.join(' ')); }
             picks = fails.map(function (f) { return f.p; }); drawPicks(); homeC(true);
             b.disabled = false; b.textContent = 'Add';
             $('amsg').innerHTML = (done.length ? '<span style="color:#1e7e34">' + esc(done.join(' ')) + '</span><br>' : '') + fails.map(function (f) { return esc(f.p.label + ': ' + f.e); }).join('<br>');
@@ -2981,7 +3743,7 @@
         return next();
       }
       var send = function () {
-        call('adminHubDo', adminReq(body)).then(function (r) { adminRoster(ROSTER.src, ROSTER.date, r.text); })
+        call('adminHubDo', adminReq(body)).then(function (r) { state.keepY = window.scrollY; adminRoster(ROSTER.src, ROSTER.date, r.text); })
           .catch(function (e) {
             b.disabled = false; b.textContent = { remove: 'Remove', move: 'Move', hand: 'Hand off', add: 'Add' }[op];
             if (/expired|sign in with google/i.test(e.message)) return adminFail(e);
@@ -3007,6 +3769,7 @@
   // digitsOf: the first number when several are on file ("812...; 317...").
   function digitsOf(p) { var d = String(p || '').split(/[;,\/]|\bor\b/)[0].replace(/\D/g, ''); if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1); return d.length >= 10 ? d : ''; }
   function smsHref(nums, body) {
+    if (window.hubStandName) body = window.hubStandName(body);   // Dec 18 (79): stand numbers -> names in the text
     var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent), list = nums.join(','), b = encodeURIComponent(body);
     if (nums.length > 1) return ios ? 'sms:/open?addresses=' + list + '&body=' + b : 'sms:' + list + '?body=' + b;
     return 'sms:' + list + (ios ? '&' : '?') + 'body=' + b;
