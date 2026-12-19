@@ -1468,6 +1468,7 @@
     }, autoOk && !note || autoOk && /expired/i.test(note || ''), true);
   }
   function adminBar() {
+    if (state.page !== 'Portal admin stand board') { var bt = document.getElementById('btoast'); if (bt) bt.remove(); }
     var a = adminSess() || {};
     return '<header class="adminhdr"><div><div class="title">Admin view</div><div class="sub">' + esc(a.name || '') + (a.levelName ? ' · <span id="admlvl">' + esc(a.levelName) + '</span>' : '') + ' · every lookup and change is logged</div></div>' +
       '<div class="pills"><button class="pill" id="adms">Admin home</button><button class="pill" id="admt">Hub tools</button><button class="pill" id="admd">Directory</button><button class="pill" id="admx">My dashboard</button><button class="pill" id="admo">Sign out</button></div></header>';   // Dec 19 (Nick): fewer pills
@@ -3117,7 +3118,7 @@
   function bSheetSync() {
     if (!BOARD) return;
     if (BOARD.picked.length && !BOARD.pickSheet && !BOARD.actClose) {
-      BOARD.pickSheet = function () { if (!BOARD) return; BOARD.pickSheet = null; var y = window.scrollY; BOARD.picked = []; BOARD.dest = ''; BOARD.ofArm = null; BOARD.rsArm = null; BOARD.reason = ''; bDraw(); window.scrollTo(0, y); };
+      BOARD.pickSheet = function () { if (!BOARD) return; BOARD.pickSheet = null; var y = window.scrollY; BOARD.picked = []; BOARD.dest = ''; BOARD.ofArm = null; BOARD.rsArm = null; BOARD.olArm = null; BOARD.ovLead = false; BOARD.reason = ''; bDraw(); window.scrollTo(0, y); };
       sheetOpen(BOARD.pickSheet);
     } else if (!BOARD.picked.length && BOARD.pickSheet) { var f = BOARD.pickSheet; BOARD.pickSheet = null; setTimeout(function () { sheetDone(f); }, 0); }   // after the caller puts the scroll back
   }
@@ -3193,10 +3194,9 @@
     },
     drop: function (D, T) {
       var y = window.scrollY;
-      BOARD.ofArm = null; BOARD.rsArm = null; BOARD.reason = '';
-      if (T.swap) { BOARD.picked = [D.list[0], T.swap]; BOARD.dest = ''; bDraw(); window.scrollTo(0, y); var sb = document.getElementById('bswap'); if (sb) sb.click(); return; }
-      BOARD.picked = D.list; BOARD.dest = T.v; bDraw(); window.scrollTo(0, y);
-      var mb = document.getElementById('bmove'); if (mb) bMoveRun(D.list.slice(), T.v, false, mb);
+      BOARD.ofArm = null; BOARD.rsArm = null; BOARD.olArm = null; BOARD.ovLead = false; BOARD.reason = '';
+      if (T.swap) return bQueue({ kind: 'swap', A: D.list[0], B: T.swap });   // Dec 19 (Nick): saved in the background, no bottom box
+      bQueue({ kind: 'move', list: D.list.slice(), dest: T.v });
     }
   }; }
   function rHit(key) { var f = stPos(key); return f && !f.st.canceled ? { key: key, name: f.x.name, t: bType(f.p), code: f.st.code, task: f.p.task } : null; }
@@ -3322,16 +3322,83 @@
    *  stays where you were, and quietly fetches the fresh game in the background. */
   function bReload(msg, local) {
     homeC(true); var B = BOARD; if (!B) return;
-    B.picked = []; B.dest = ''; B.ofArm = null; B.rsArm = null; B.reason = ''; B.flash = msg || '';
+    B.picked = []; B.dest = ''; B.ofArm = null; B.rsArm = null; B.olArm = null; B.ovLead = false; B.reason = ''; B.flash = msg || '';
     if (local) try { local(B.r); } catch (e) {}
     var y = window.scrollY; bDraw(B.flash); window.scrollTo(0, y);
+    bRefreshBg(B);
+  }
+  /** Fetches the game again quietly and redraws when nobody is in the middle of something (picks, a panel, a drag, saving). */
+  function bRefreshBg(B) {
     var seq = B.seq = (B.seq || 0) + 1, m = document.getElementById('bmsg'); if (m) { m.className = 'small muted'; m.textContent = 'Updating…'; }
     call('adminHubRoster', adminReq({ src: B.r.src, date: B.r.date })).then(function (r2) {
       if (BOARD !== B || B.seq !== seq || state.page !== 'Portal admin stand board') return;
+      if (B.qBusy || (B.q && B.q.length)) return;   // still saving: the refresh after the last save brings the real state
       B.r = r2; ROSTER = r2;
       if (B.picked.length || B.actClose || B.ren || B.rem || DRAG) { var m2 = document.getElementById('bmsg'); if (m2 && m2.textContent === 'Updating…') m2.textContent = ''; return; }   // busy: the next redraw uses it
       var y2 = window.scrollY; bDraw(B.flash); window.scrollTo(0, y2);
     }).catch(function (e) { if (BOARD === B) bErr(e); });
+  }
+  /** Dec 19 (Nick): moves and swaps happen in the background. The board shows the change at once (bottom bar closes), a small
+   *  note at the top says Saving… / ✓ Saved, and the Hub calls run one after another. If the Hub says no (full spot, missing
+   *  paperwork, lead rules), the board goes back to the Hub's real state and the note asks: overfill / give a reason / make lead anyway. */
+  function bToast(html, kind) {
+    var t = document.getElementById('btoast');
+    if (!html) { if (t) t.remove(); return null; }
+    if (!t) { t = document.createElement('div'); t.id = 'btoast'; document.body.appendChild(t); }
+    var c = kind === 'err' ? 'background:#7f1d1d;color:#fff' : kind === 'ok' ? 'background:#14532d;color:#fff' : 'background:#0a2240;color:#fff';
+    t.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:95;max-width:min(560px,94vw);border-radius:12px;padding:8px 14px;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:14px;' + c;
+    t.innerHTML = html; clearTimeout(t._h);
+    if (kind === 'ok') t._h = setTimeout(function () { if (t.parentNode) t.remove(); }, 2500);
+    return t;
+  }
+  function bQueue(job) {
+    var B = BOARD; if (!B) return;
+    job.overfill = !!job.overfill; job.ovLead = !!job.ovLead; job.reason = job.reason || '';
+    var code = job.kind === 'move' ? job.dest.split('\u0001')[0] : '', task = job.kind === 'move' ? job.dest.split('\u0001')[1] : '';
+    job.code = code; job.task = task;
+    if (job.kind === 'move') bLocalMove(B.r, job.list.map(function (k) { return k.key; }), code, task); else bLocalSwap(B.r, job.A, job.B);
+    B.picked = []; B.dest = ''; B.ofArm = B.rsArm = B.olArm = null; B.ovLead = false; B.flash = '';
+    var y = window.scrollY; bDraw(''); window.scrollTo(0, y);
+    (B.q = B.q || []).push(job); bQueueRun(B);
+  }
+  function bQueueRun(B) {
+    if (B.qBusy) return;
+    var job = B.q.shift();
+    if (!job) { bToast('✓ Saved. Emails wait until you tap <b>Done moving, send emails</b>.', 'ok'); B.flash = ''; bRefreshBg(B); return; }
+    B.qBusy = true; bToast('Saving… <span style="opacity:.8">(' + (B.q.length + 1) + ' change' + (B.q.length ? 's' : '') + ')</span>');
+    var r = B.r, keys = job.kind === 'move' ? job.list.slice(job.done || 0) : null;
+    var fail = function (e, rest) {
+      B.qBusy = false; B.q = [];   // later changes were drawn on top of this one: start again from the Hub's real state
+      if (/expired|sign in with google/i.test(e.message)) return adminFail(e);
+      var m = e.message, btn = '', inp = '';
+      if (/anyway and overfill it\?$/.test(m)) btn = 'Yes, overfill';
+      else if (/Type a reason to add them anyway/.test(m)) { btn = job.kind === 'swap' ? 'Swap with reason' : 'Move with reason'; inp = '<input id="btr" maxlength="200" placeholder="Reason (it is logged)" style="margin:6px 0 0;font-size:16px;color:#111">'; }
+      else if (job.kind === 'move' && r.stands.some(function (st) { return st.positions.some(function (p) { return p.lead && p.task === job.task; }); }) && !job.ovLead) btn = 'Make lead anyway';
+      else if (job.kind === 'swap' && !job.ovLead && /lead/i.test(m)) btn = 'Swap anyway (lead rule)';
+      var t = bToast('<div>' + esc(m) + '</div>' + inp + '<div style="display:flex;gap:6px;margin-top:6px;justify-content:flex-end">' + (btn ? '<button class="btn sm" id="btgo" style="width:auto;margin:0;background:#fbbf24;color:#0b2545;border-color:#fbbf24">' + esc(btn) + '</button>' : '') + '<button class="btn sm" id="btx" style="width:auto;margin:0">OK</button></div>', 'err');
+      bReload(B.flash);   // show what really happened
+      t.querySelector('#btx').onclick = function () { bToast(''); };
+      var go = t.querySelector('#btgo'); if (go) go.onclick = function () {
+        var j = Object.assign({}, job); if (rest) j.list = rest;
+        if (btn === 'Yes, overfill') j.overfill = true; else if (inp) { var rv = (t.querySelector('#btr').value || '').trim(); if (rv.length < 5) { t.querySelector('#btr').focus(); return; } j.reason = rv; } else j.ovLead = true;
+        bToast(''); bQueue(j);
+      };
+    };
+    if (job.kind === 'swap') {
+      call('adminHubDo', adminReq({ op: 'swap', key: job.A.key, key2: job.B.key, hold: true, reason: job.reason, ovLead: job.ovLead })).then(function () {
+        B.moved.push({ name: job.A.name, phone: job.A.phone, to: bName(job.B.code) }); B.moved.push({ name: job.B.name, phone: job.B.phone, to: bName(job.A.code) }); B.textedMoved = false;
+        B.qBusy = false; bQueueRun(B);
+      }).catch(function (e) { fail(e); });
+      return;
+    }
+    var i = 0, next = function () {
+      if (i >= keys.length) { B.textedMoved = false; B.qBusy = false; return bQueueRun(B); }
+      var k = keys[i];
+      call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: job.task, overfill: job.overfill, hold: true, reason: job.reason, ovLead: job.ovLead })).then(function () {
+        B.moved.push({ name: k.name, phone: k.phone, to: bName(job.code) }); i++; next();
+      }).catch(function (e) { fail(e, keys.slice(i)); });
+    };
+    next();
   }
   /** Moves people in the board's copy of the game (so the redraw shows it before the Hub answers). */
   function bLocalMove(r, keys, code, task) {
@@ -3362,10 +3429,10 @@
       if (i >= list.length) {
         done.forEach(function (k) { BOARD.moved.push({ name: k.name, phone: k.phone, to: bName(code) }); });
         BOARD.textedMoved = false;
-        BOARD.reason = ''; return bReload('Moved ' + (prior + done.length) + ' to ' + bName(code) + '. Emails wait until you tap Done moving, send emails.', function (r) { bLocalMove(r, done.map(function (k) { return k.key; }), code, task); });
+        BOARD.reason = ''; BOARD.ovLead = false; return bReload('Moved ' + (prior + done.length) + ' to ' + bName(code) + '. Emails wait until you tap Done moving, send emails.', function (r) { bLocalMove(r, done.map(function (k) { return k.key; }), code, task); });
       }
       var k = list[i];
-      call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: task, overfill: !!overfill, hold: true, reason: BOARD.reason || '' })).then(function () { done.push(k); i++; next(); })
+      call('adminHubDo', adminReq({ op: 'move', key: k.key, src: r.src, date: r.date, task: task, overfill: !!overfill, hold: true, reason: BOARD.reason || '', ovLead: !!BOARD.ovLead })).then(function () { done.push(k); i++; next(); })
         .catch(function (e) {
           if (/Type a reason to add them anyway/.test(e.message)) {   // paperwork not complete: a Manager / Full admin can still move them with a reason
             btn.disabled = false; btn.textContent = 'Move with reason';
@@ -3382,7 +3449,18 @@
             BOARD.ofArm = { list: list.slice(i), dest: dest, prior: prior + done.length };   // the Move button now means "Yes, overfill"
             return;
           }
+          var toLead = r.stands.some(function (st) { return st.positions.some(function (p) { return p.lead && p.task === task; }); });
+          if (toLead && !BOARD.ovLead && !/expired|sign in with google/i.test(e.message)) {   // Dec 19 (Nick): Permit -> Stand Lead. The lead rules refused; an admin can override (logged), like the list's checkbox
+            btn.disabled = false; btn.textContent = 'Make lead anyway';
+            var w3 = document.getElementById('bwarn'); if (w3) w3.textContent = e.message + ' Tap Make lead anyway to put them in as the lead (logged).';
+            done.forEach(function (d) { BOARD.moved.push({ name: d.name, phone: d.phone, to: bName(code) }); });
+            BOARD.olArm = { list: list.slice(i), dest: dest, prior: prior + done.length, overfill: !!overfill };
+            return;
+          }
+          BOARD.ovLead = false;
           if (done.length) done.forEach(function (d) { BOARD.moved.push({ name: d.name, phone: d.phone, to: bName(code) }); });
+          var w4 = document.getElementById('bwarn');   // Dec 19: show why right in the bar (the top of the page may be off screen)
+          if (w4) { btn.disabled = false; btn.textContent = 'Move'; w4.textContent = e.message; if (done.length) bReload('Moved ' + (prior + done.length) + '. ' + list[i].name + ': ' + e.message); return; }
           bReload(); setTimeout(function () { bErr(e); }, 50);
         });
     };
@@ -3429,12 +3507,13 @@
       var key = this.getAttribute('data-key'), hit = bHit(key);
       if (!hit || adminLevel() < 2 || BOARD.ren || BOARD.rem) return;
       var j = -1; BOARD.picked.forEach(function (k, n) { if (k.key === key) j = n; });
-      BOARD.ofArm = null; BOARD.rsArm = null; BOARD.reason = '';
+      BOARD.ofArm = null; BOARD.rsArm = null; BOARD.olArm = null; BOARD.ovLead = false; BOARD.reason = '';
       if (j >= 0) BOARD.picked.splice(j, 1); else BOARD.picked.push(hit);   // Dec 18 (Candy): pick anyone, any type, any stand
       var y = window.scrollY; bDraw(); window.scrollTo(0, y);
     });
-    on('#bpickx', 'click', function () { var y = window.scrollY; BOARD.picked = []; BOARD.dest = ''; BOARD.ofArm = null; BOARD.rsArm = null; BOARD.reason = ''; bDraw(); window.scrollTo(0, y); });
-    on('#bswap', 'click', function () {   // Dec 18 (Candy): one-step swap; seat counts don't change
+    on('#bpickx', 'click', function () { var y = window.scrollY; BOARD.picked = []; BOARD.dest = ''; BOARD.ofArm = null; BOARD.rsArm = null; BOARD.olArm = null; BOARD.ovLead = false; BOARD.reason = ''; bDraw(); window.scrollTo(0, y); });
+    on('#bswap', 'click', function () { bQueue({ kind: 'swap', A: BOARD.picked[0], B: BOARD.picked[1] }); });
+    on('#bswapOLD', 'click', function () {   // Dec 18 (Candy): one-step swap; seat counts don't change
       var b = this, A = BOARD.picked[0], B = BOARD.picked[1], ri = document.getElementById('breason'), rv = ri && ri.style.display !== 'none' ? ri.value.trim() : '';
       b.disabled = true; b.textContent = 'Swapping…';
       call('adminHubDo', adminReq({ op: 'swap', key: A.key, key2: B.key, hold: true, reason: rv })).then(function (x) {
@@ -3451,10 +3530,11 @@
       call('adminHubDo', adminReq({ op: 'boardSend', src: r.src, date: r.date })).then(function (x) { bReload(x.text); })
         .catch(function (e) { b.disabled = false; b.textContent = 'Done moving, send emails'; bErr(e); });
     });
-    on('#bdest', 'change', function () { BOARD.dest = this.value; BOARD.ofArm = null; BOARD.rsArm = null; var b = document.getElementById('bmove'); if (b) b.textContent = 'Move'; bWarn(); });
+    on('#bdest', 'change', function () { BOARD.dest = this.value; BOARD.ofArm = null; BOARD.rsArm = null; BOARD.olArm = null; BOARD.ovLead = false; var b = document.getElementById('bmove'); if (b) b.textContent = 'Move'; bWarn(); });
     bWarn();
     on('#bmove', 'click', function () {
       if (BOARD.ofArm) { var a = BOARD.ofArm; BOARD.ofArm = null; return bMoveRun(a.list, a.dest, true, this, a.prior); }
+      if (BOARD.olArm) { var ol = BOARD.olArm; BOARD.olArm = null; BOARD.ovLead = true; return bMoveRun(ol.list, ol.dest, ol.overfill, this, ol.prior); }
       if (BOARD.rsArm) {
         var rv = (document.getElementById('breason') || {}).value || '';
         if (rv.trim().length < 5) return bErr(new Error('Type a short reason first (it is logged).'));
@@ -3477,7 +3557,7 @@
           next();
         }).catch(function (e) { b.disabled = false; b.textContent = 'Create + move'; if (w) w.textContent = e.message; });
       }
-      bMoveRun(BOARD.picked.slice(), d, false, this);
+      bQueue({ kind: 'move', list: BOARD.picked.slice(), dest: d });   // Dec 19 (Nick): saved in the background
     });
     on('.bren', 'click', function () { BOARD.ren = this.getAttribute('data-code'); BOARD.picked = []; var y = window.scrollY; bDraw(); window.scrollTo(0, y); var i = document.getElementById('bren'); if (i) { i.focus(); i.select(); } });
     on('#brenx', 'click', function () { BOARD.ren = ''; var y = window.scrollY; bDraw(); window.scrollTo(0, y); });
