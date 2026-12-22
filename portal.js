@@ -303,9 +303,9 @@
   /** Dec 2 (Nick): a lead's quick stand stats: green Full, or what is still open. */
   function fillHtml(f) {
     if (!f || !f.q) return '';
-    if (!f.open.length) return '<br><span class="pill" style="background:#DCFCE7;color:#14532D;font-weight:bold;display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:13px;line-height:1.3;height:auto">Full · ' + f.f + ' of ' + f.q + '</span>';
+    if (!f.open.length) return '<br><span class="pill" style="background:#DCFCE7;color:#14532D;font-weight:bold;display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:13px;line-height:1.3;height:auto">Full · ' + overNum(f.f, f.over) + ' of ' + f.q + '</span>' + (f.over ? ' ' + overTag(f.over) : '');
     var n = f.open.reduce(function (a, o) { return a + o.n; }, 0);
-    return '<br><span class="pill" style="background:#FEF3C7;color:#78350F;font-weight:bold;display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:13px;line-height:1.3;height:auto">' + n + ' open · ' + f.f + ' of ' + f.q + ' filled</span>' +
+    return '<br><span class="pill" style="background:#FEF3C7;color:#78350F;font-weight:bold;display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:13px;line-height:1.3;height:auto">' + n + ' open · ' + overNum(f.f, f.over) + ' of ' + f.q + ' filled</span>' + (f.over ? ' ' + overTag(f.over) : '') +
       '<br><span class="small">Still open: ' + f.open.map(function (o) { return o.n + ' ' + esc(o.pos); }).join(' · ') + '</span>';
   }
   function reqOf(e) { return e.code ? { code: e.code } : { email: e.email, personId: e.personId }; }
@@ -1240,12 +1240,12 @@
       // Dec 6 (Nick): early-access leads, before sign-up opens: Invite holds the seat for one person (r.inv, section 66 on the Hub).
       var hold = !!(r.lead && r.inv && r.inv.on);
       if (r.fill && r.fill.open && r.fill.open.length) {
-        o += '<div style="margin-top:10px"><b>Still open</b> <span class="small muted">(' + r.fill.f + ' of ' + r.fill.q + ' filled' + (r.fill.held ? ', ' + r.fill.held + ' held for invites' : '') + ')</span>' + r.fill.open.map(function (s, i) {
+        o += '<div style="margin-top:10px"><b>Still open</b> <span class="small muted">(' + overNum(r.fill.f, r.fill.over) + ' of ' + r.fill.q + ' filled' + (r.fill.held ? ', ' + r.fill.held + ' held for invites' : '') + ')</span>' + (r.fill.over ? ' ' + overTag(r.fill.over) : '') + r.fill.open.map(function (s, i) {
           return '<div class="hrow" style="align-items:center"><span><b style="color:#b45309">' + s.n + ' open</b> · ' + esc(s.pos) + '<div class="small muted">' + esc(s.time) + (s.permit ? ' · alcohol permit' : s.lead ? '' : ' · adults or students') + (s.held ? ' · ' + s.held + ' held' : '') + '</div></span>' +
             (r.lead ? '<a class="btn sm crinv" href="#" data-i="' + i + '" style="flex-shrink:0">' + (hold ? 'Invite + hold' : 'Invite') + '</a>' : '') + '</div>';
         }).join('') + (r.lead ? '<p class="small muted" style="margin:4px 0 0">' + (hold ? (r.inv.open ? 'Invite + hold' : 'Sign-up isn\'t open yet. Invite + hold') + ' saves that seat for one person and opens a text (or your share menu) with their own link. It\'s theirs once they accept with their own sign-in and paperwork. The hold lasts 24 hours, or until 24 hours after sign-up opens' + (r.inv.opens && !r.inv.open ? ' (' + esc(r.inv.opens) + ')' : '') + ', whichever is later. Then the seat goes back to everyone.'
           : 'Invite opens a text (or your share menu) with a link to this game. They still sign up themselves, with their own paperwork.') + '</p>' : '') + '</div>';
-      } else if (r.fill && r.fill.q) o += '<p class="small" style="margin-top:10px"><span class="pill" style="background:#DCFCE7;color:#14532D;font-weight:bold">Full · ' + r.fill.f + ' of ' + r.fill.q + '</span></p>';
+      } else if (r.fill && r.fill.q) o += '<p class="small" style="margin-top:10px"><span class="pill" style="background:#DCFCE7;color:#14532D;font-weight:bold">Full · ' + overNum(r.fill.f, r.fill.over) + ' of ' + r.fill.q + '</span>' + (r.fill.over ? ' ' + overTag(r.fill.over) : '') + '</p>';
       if (r.lead && r.inv) {
         var il = r.inv.list || [];
         o += '<div style="margin-top:10px"><b>Lead invites</b> <span class="small muted">(' + r.inv.used + (r.inv.unlimited ? ' sent' + (r.inv.open ? ', no limit now that sign-up is open' : '') : ' of ' + r.inv.limit + ' used') + ')</span>' +
@@ -2429,7 +2429,8 @@
       if (r.deleted) t += ', ' + r.deleted + ' old rows removed';
       if (r.promoted) t += '. ' + r.promoted + ' moved up from the waitlist';
       if (r.notified) t += '. ' + r.notified + ' signed-up shift' + (r.notified === 1 ? '' : 's') + ' got new times; their emails go out in ' + MS.data.updateWait + ' min, or tap Send updates now';
-      MS.data.games = r.games || MS.data.games; msBusy(false);
+      if (r.over) t += '. Now overstaffed: ' + r.over + '. Nobody was removed';
+      MS.data.games = r.games || MS.data.games; msBusy(false); homeC(true);   // Dec 22: Back to the game shows the new counts, not the 2-minute memory
       var g = MS.data.games.filter(function (x) { return x.event.toLowerCase() === String(r.eventName).toLowerCase() && x.date === r.date; })[0];
       if (g) msLoad(g); else msNew();
       msQ('#msflash').textContent = t + '.'; window.scrollTo(0, 0);
@@ -2448,7 +2449,7 @@
     msDisarm(); msBusy(true); msMsg('Deleting…');
     var lbl = MS.orig.label;
     call('adminStandDelete', adminReq({ event: MS.orig.event, date: MS.orig.date })).then(function (r) {
-      MS.data.games = r.games || []; msBusy(false); msNew(); msQ('#msflash').textContent = 'Deleted ' + lbl + ' (' + r.deleted + ' positions).'; window.scrollTo(0, 0);
+      MS.data.games = r.games || []; msBusy(false); homeC(true); msNew(); msQ('#msflash').textContent = 'Deleted ' + lbl + ' (' + r.deleted + ' positions).'; window.scrollTo(0, 0);
     }).catch(function (e) { msBusy(false); if (/expired|sign in with google/i.test(e.message)) return adminFail(e); msMsg(e.message, 'err'); });
   }
   // ---------- admin: Hub game rosters (section 24d on the Hub). Move / Remove / Add / Hand off; every action is stamped and logged.
@@ -2588,7 +2589,7 @@
       var pill = function (lbl, c) {
         if (!c.q) return '';
         var p = c.f / c.q, col = p >= 1 ? '#1e7e34' : p >= 0.5 ? '#b45309' : '#b91c1c', bg = p >= 1 ? '#dcfce7' : p >= 0.5 ? '#fef3c7' : '#fee2e2';
-        return '<span style="display:inline-block;border-radius:12px;padding:2px 9px;margin:2px 4px 2px 0;font-size:13px;font-weight:bold;color:' + col + ';background:' + bg + '">' + lbl + ' ' + c.f + '/' + c.q + '</span>';
+        return '<span style="display:inline-block;border-radius:12px;padding:2px 9px;margin:2px 4px 2px 0;font-size:13px;font-weight:bold;color:' + col + ';background:' + bg + '">' + lbl + ' ' + overNum(c.f, c.over) + '/' + c.q + '</span>';
       };
       var stTag = function (g) {
         var t = g.state === 'locked' ? ['Closed', '#b91c1c'] : g.state === 'open' ? ['Open' + (g.lockAt ? ' · closes ' + g.lockAt : ''), '#1e7e34'] : ['Opens ' + (g.opens || 'later'), '#6b7280'];
@@ -2601,7 +2602,7 @@
       r.games.forEach(function (g, i) {
         // Dec 19 (Nick): one tap per game. The whole row opens the game screen (pills), which holds Lock, Manage, rename and texts.
         var todo = (g.moves || []).filter(function (m) { return m.people.length && m.left; });
-        o += '<div class="hrow glrow" data-i="' + i + '" role="button" tabindex="0" style="cursor:pointer;align-items:center;padding:10px 0"><span><b>' + esc(g.day) + ' · ' + esc(g.name) + '</b> ' + stTag(g) + (gameFull(g) ? ' ' + fullTag() : '') +
+        o += '<div class="hrow glrow" data-i="' + i + '" role="button" tabindex="0" style="cursor:pointer;align-items:center;padding:10px 0"><span><b>' + esc(g.day) + ' · ' + esc(g.name) + '</b> ' + stTag(g) + (gameFull(g) ? ' ' + fullTag() : '') + (g.over ? ' ' + overTag(g.over) : '') +
           '<div style="margin-top:4px">' + pill('Stand leads', g.cats.chair) + pill('Permit', g.cats.permit) + pill('Non-permit', g.cats.non) + '</div>' +
           (g.cats.chair.q && g.leads && !g.leads.length ? '<div class="small" style="color:#b91c1c">No stand lead yet</div>' : '') +
           (todo.length ? '<div class="small" style="color:#b45309;font-weight:bold">' + esc(todo.map(function (m) { return m.code; }).join(', ')) + ' crew not texted yet</div>' : '') +
@@ -2614,6 +2615,11 @@
   /** Dec 19 (Nick): a game is Full once every lead, permit and non-permit spot is filled. */
   function gameFull(g) { var c = g.cats || {}; return g.q > 0 && ['chair', 'permit', 'non'].every(function (k) { return !c[k] || !c[k].q || c[k].f >= c[k].q; }); }
   function fullTag() { return '<span style="font-size:12px;font-weight:bold;color:#fff;background:#15803d;border-radius:10px;padding:2px 8px;white-space:nowrap">✓ Full</span>'; }
+  /** Dec 22 (Nick): more people than the count (the count was lowered, or an admin overfilled). */
+  function overTag(n) { return '<span class="overtag" style="display:inline-block;font-size:12px;font-weight:bold;color:#b91c1c;background:#fee2e2;border-radius:10px;padding:2px 8px;white-space:nowrap;text-transform:none">Overstaffed by ' + n + '</span>'; }
+  /** Dec 22 (Nick): counts show everyone signed up (5/3), the 5 in red when a position is over its count. f = filled spots, over = the extras. */
+  function overNum(f, over) { return over ? '<span class="overnum" style="color:#dc2626;font-weight:900">' + (f + over) + '</span>' : String(f); }
+  function posOver(ps) { return ps.reduce(function (a, p) { return a + Math.max(0, p.people.length - p.q); }, 0); }
   function glanceWire(r) {
     {
       on('.glrow', 'click', function () { var g = r.games[+this.getAttribute('data-i')]; adminBoard(g.src, g.date); });
@@ -3131,13 +3137,13 @@
       (sn ? '<a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '">Text (' + sn + ')</a>' : '') +
       (can2 ? '<button class="btn sm bsplit" data-code="' + esc(st.code) + '">' + ((st.spots || []).length ? 'Edit split' : 'Split') + '</button>' : '') +
       (can3 ? '<button class="btn sm bren" data-code="' + esc(st.code) + '">Rename</button><button class="btn sm brem" data-code="' + esc(st.code) + '" style="color:#b91c1c">Remove</button>' : '') + '</span></div>' +
-      '<div class="small muted">' + f + ' of ' + q + ' filled' + (can2 ? ' · tap or drag names to move them' : '') + '</div>';
+      '<div class="small muted">' + f + ' of ' + q + ' filled' + (can2 ? ' · tap or drag names to move them' : '') + (posOver(st.positions) ? ' ' + overTag(posOver(st.positions)) : '') + '</div>';
     ['L', 'P', 'N'].forEach(function (t) {
       if (!cap[t] && !ppl[t].length) return;
-      var open = cap[t] - ppl[t].length, op = '', best = bBestPos(st, t);
+      var over = posOver(st.positions.filter(function (p) { return bType(p) === t; })), op = '', best = bBestPos(st, t);
       // Dec 19 (Nick): each Open pill is a drop spot for its own position; the row drops into the position of that type with the most room
       st.positions.forEach(function (p) { if (bType(p) !== t) return; for (var k = p.people.length; k < p.q; k++) op += '<span class="bopen" role="button" tabindex="0" title="Tap to add someone here" data-bdrop="1" data-code="' + esc(st.code) + '" data-task="' + esc(p.task) + '" style="display:inline-block;padding:5px 10px;margin:3px;border-radius:99px;border:1px dashed #cbd5e1;color:#6b7280;cursor:pointer">' + (can2 ? '＋ Open' : 'Open') + '</span>'; });
-      o += '<div class="small" style="margin-top:8px;font-weight:bold;color:#6b7280;text-transform:uppercase">' + bTy(t) + (open < 0 ? ' <span style="background:#fee2e2;color:#b91c1c;border-radius:99px;padding:1px 7px;text-transform:none">+' + (-open) + ' over</span>' : '') + '</div>' +
+      o += '<div class="small" style="margin-top:8px;font-weight:bold;color:#6b7280;text-transform:uppercase">' + bTy(t) + (over ? ' <span style="background:#fee2e2;color:#b91c1c;border-radius:99px;padding:1px 7px;text-transform:none">+' + over + ' over</span>' : '') + '</div>' +
         '<div' + (best ? ' data-bdrop="1" data-code="' + esc(st.code) + '" data-task="' + esc(best.task) + '" style="border-radius:12px;min-height:34px"' : '') + '>' + ppl[t].join('') + op + '</div>';
     });
     if (wait.length) o += '<div class="small muted" style="margin-top:6px">Waitlist: ' + esc(wait.join(', ')) + '</div>';
@@ -3162,10 +3168,11 @@
     var r = BOARD.r, can2 = adminLevel() >= 2, can3 = adminLevel() >= 3, sts = bStands(), f = 0, q = 0;
     sts.forEach(function (st) { st.positions.forEach(function (p) { q += p.q; f += p.people.length; }); });
     // Dec 19 (Nick): the one screen per game. Header: sign-up status (Auto / Lock now / Unlock now), Edit stands and times, Full, fill per type.
-    var g = BOARD.g, cats = { L: [0, 0], P: [0, 0], N: [0, 0] };
-    sts.forEach(function (st) { st.positions.forEach(function (p) { var c = cats[bType(p)]; c[0] += Math.min(p.people.length, p.q); c[1] += p.q; }); });
+    var g = BOARD.g, cats = { L: [0, 0, 0], P: [0, 0, 0], N: [0, 0, 0] };
+    sts.forEach(function (st) { st.positions.forEach(function (p) { var c = cats[bType(p)]; c[0] += Math.min(p.people.length, p.q); c[1] += p.q; c[2] += posOver([p]); }); });
     var fp = function (lbl, c) { if (!c[1]) return ''; var x = c[0] / c[1], col = x >= 1 ? '#1e7e34' : x >= 0.5 ? '#b45309' : '#b91c1c', bg = x >= 1 ? '#dcfce7' : x >= 0.5 ? '#fef3c7' : '#fee2e2';
-      return '<span style="display:inline-block;border-radius:12px;padding:2px 9px;margin:2px 4px 2px 0;font-size:13px;font-weight:bold;color:' + col + ';background:' + bg + '">' + lbl + ' ' + c[0] + '/' + c[1] + '</span>'; };
+      return '<span style="display:inline-block;border-radius:12px;padding:2px 9px;margin:2px 4px 2px 0;font-size:13px;font-weight:bold;color:' + col + ';background:' + bg + '">' + lbl + ' ' + overNum(c[0], c[2]) + '/' + c[1] + '</span>'; };
+    var gOver = sts.reduce(function (a, st) { return a + posOver(st.positions); }, 0);
     var full = q > 0 && ['L', 'P', 'N'].every(function (k) { return cats[k][0] >= cats[k][1]; });
     var stLbl = { open: 'Open', locked: 'Closed', notyet: 'Not open yet' }[r.state] || r.state, stCol = r.state === 'open' ? '#1e7e34' : r.state === 'locked' ? '#b91c1c' : '#6b7280';
     var status = g ? g.status : '', sel = '';
@@ -3176,9 +3183,9 @@
     }
     var o = adminBar() + '<div class="card"><div class="row"><button class="btn sm" id="bback">← Back</button><b>' + esc(r.name) + ' · ' + esc(r.day) + '</b></div>' +
       '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><span style="font-size:12px;font-weight:bold;color:#fff;background:' + stCol + ';border-radius:10px;padding:2px 8px">' + esc(stLbl) + (r.lockLabel && r.state !== 'locked' ? ' · closes ' + esc(r.lockLabel) : '') + '</span>' +
-        (full ? fullTag() : '') + sel + (state.canManage ? '<button class="btn sm" id="bedit" style="width:auto;margin:0">Edit stands and times</button>' : '') + '</div>' +
+        (full ? fullTag() : '') + (gOver ? overTag(gOver) : '') + sel + (state.canManage ? '<button class="btn sm" id="bedit" style="width:auto;margin:0">Edit stands and times</button>' : '') + '</div>' +
       '<div style="margin-top:6px">' + fp('Stand leads', cats.L) + fp('Permit', cats.P) + fp('Non-permit', cats.N) + '</div>' +
-      '<p class="small muted" style="margin:6px 0 0">' + sts.length + ' stand' + (sts.length === 1 ? '' : 's') + ' · ' + f + ' of ' + q + ' filled · <a href="#" id="brefresh">Refresh</a> · <a href="#" id="blist">Show as a list</a></p>' +
+      '<p class="small muted" style="margin:6px 0 0">' + sts.length + ' stand' + (sts.length === 1 ? '' : 's') + ' · ' + (gOver ? f + ' signed up for ' + q + ' spots' + (q > f - gOver ? ', ' + (q - f + gOver) + ' still open' : '') : f + ' of ' + q + ' filled') + ' · <a href="#" id="brefresh">Refresh</a> · <a href="#" id="blist">Show as a list</a></p>' +
       (can2 ? '<p class="small" style="margin:6px 0 0">Tap a name for their options, or tap two to swap. Drag a name onto another stand to move them (on a phone, press and hold first). Tap <b>＋ Open</b> to add someone.</p>' : '') +
       (can3 ? '<button class="btn sm" id="baddtop" style="width:auto;margin-top:8px;border-radius:99px">+ Add stand</button>' : '') +
       (flash ? '<p style="color:#1e7e34;font-weight:bold;margin:8px 0 0">' + esc(flash) + '</p>' : '') + '<p class="err" id="bmsg"></p></div>';
@@ -4048,10 +4055,10 @@
         st.positions.slice().sort(function (a, b) { return rk(a) - rk(b); }).forEach(function (p) {
           var dz = !st.canceled && adminLevel() >= 2, dg = dz ? ' data-rdrag="' : '';   // Dec 19 (Nick): drag names between positions and stands
           if (dz) o += '<div class="rpos" data-task="' + esc(p.task) + '" style="border-radius:12px">';
-          if (p.lead) { o += rosterChair(st, p) + (dz ? '</div>' : ''); return; }
+          if (p.lead) { o += (!st.canceled && posOver([p]) ? '<div style="margin:10px 0 0">' + overTag(posOver([p])) + '</div>' : '') + rosterChair(st, p) + (dz ? '</div>' : ''); return; }
           var np = !p.permit, natc = np ? p.people.filter(function (x) { return x.atc; }).length : 0;
           o += '<div style="margin:10px 0 4px"><b>' + esc(p.task.replace(/^\([^)]*\)\s*/, '')) + '</b> <span class="small muted">' + esc(p.time) + ' · ' + p.people.length + ' of ' + p.q +
-            (p.permit ? ' · permit' : '') + (p.lead ? ' · lead' : '') + '</span>' +
+            (p.permit ? ' · permit' : '') + (p.lead ? ' · lead' : '') + '</span>' + (!st.canceled && posOver([p]) ? ' ' + overTag(posOver([p])) : '') +
             (natc ? ' <span class="small" style="color:#16a34a;font-weight:bold">· ' + natc + ' with ATC</span>' : '') + '</div>';
           p.people.forEach(function (x) {
             var flag = np && x.atc;
