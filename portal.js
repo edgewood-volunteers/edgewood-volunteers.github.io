@@ -3098,7 +3098,7 @@
     // Dec 19 (Nick): green check = ATC permit on file for game day; a green ring = has a permit but is in a non-permit spot; picked = gold ring
     var ring = on ? 'box-shadow:0 0 0 3px #fbbf24;' : x.atc && !p.permit && !p.lead ? 'box-shadow:inset 0 0 0 2px #16a34a;' : '';
     return '<button class="bpk" data-key="' + esc(x.key) + '" style="border:0;border-radius:99px;padding:6px 11px;margin:3px;font:inherit;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;' + ring +
-      (on ? 'background:#0a2240;color:#fff' : 'background:#dbeafe;color:#1e3a8a') + '"' + (x.atc ? ' title="ATC permit on file"' : '') + '>' + esc(x.name) + (p.lead && x.co ? ' (co-lead)' : '') +
+      (on ? 'background:#0a2240;color:#fff' : 'background:#dbeafe;color:#1e3a8a') + '"' + (x.atc ? ' title="ATC permit on file"' : '') + '>' + esc(x.name) + (x.co && !p.lead ? ' <span title="Co-lead" aria-label="co-lead">☆</span>' : '') +
       (x.atc ? ' <span aria-label="permit on file" style="display:inline-block;width:17px;height:17px;line-height:17px;text-align:center;border-radius:50%;background:#16a34a;color:#fff;font-size:11px;font-weight:bold;vertical-align:1px">✓</span>' : '') +
       (x.req ? ' <span title="Asked for a different time" style="color:' + (on ? '#fcd34d' : '#b45309') + '">⏰</span>' : '') + (x.custom ? ' <span title="Custom time ' + esc(x.custom) + '" style="opacity:.8">*</span>' : '') + '</button>';
   }
@@ -3149,7 +3149,7 @@
         tp.forEach(function (p) { op += '<span class="bopen" role="button" tabindex="0" title="Full. Tap to add someone anyway" data-bdrop="1" data-code="' + esc(st.code) + '" data-task="' + esc(p.task) + '" style="display:inline-block;padding:5px 10px;margin:3px;border-radius:99px;border:1px dashed #cbd5e1;color:#6b7280;cursor:pointer">＋ Add' + (tp.length > 1 ? ' · ' + esc(p.time) : '') + '</span>'; });
       }
       o += '<div class="small" style="margin-top:8px;font-weight:bold;color:#6b7280;text-transform:uppercase">' + bTy(t) + (over ? ' <span style="background:#fee2e2;color:#b91c1c;border-radius:99px;padding:1px 7px;text-transform:none">+' + over + ' over</span>' : '') + '</div>' +
-        '<div' + (best ? ' data-bdrop="1" data-code="' + esc(st.code) + '" data-task="' + esc(best.task) + '" style="border-radius:12px;min-height:34px"' : '') + '>' + ppl[t].join('') + op + '</div>';
+        '<div' + (t === 'L' && ppl.L.length && ppl.L.length >= cap.L ? ' data-bco="' + esc(st.code) + '"' : '') + (best ? ' data-bdrop="1" data-code="' + esc(st.code) + '" data-task="' + esc(best.task) + '" style="border-radius:12px;min-height:34px"' : '') + '>' + ppl[t].join('') + (t === 'L' && bCoOf(st) ? bCoPill(bCoOf(st)) : '') + op + '</div>';
     });
     if (wait.length) o += '<div class="small muted" style="margin-top:6px">Waitlist: ' + esc(wait.join(', ')) + '</div>';
     return o + '</div>';
@@ -3191,7 +3191,7 @@
         (full ? fullTag() : '') + (gOver ? overTag(gOver) : '') + sel + (state.canManage ? '<button class="btn sm" id="bedit" style="width:auto;margin:0">Edit stands and times</button>' : '') + '</div>' +
       '<div style="margin-top:6px">' + fp('Stand leads', cats.L) + fp('Permit', cats.P) + fp('Non-permit', cats.N) + '</div>' +
       '<p class="small muted" style="margin:6px 0 0">' + sts.length + ' stand' + (sts.length === 1 ? '' : 's') + ' · ' + (gOver ? f + ' signed up for ' + q + ' spots' + (q > f - gOver ? ', ' + (q - f + gOver) + ' still open' : '') : f + ' of ' + q + ' filled') + ' · <a href="#" id="brefresh">Refresh</a> · <a href="#" id="blist">Show as a list</a></p>' +
-      (can2 ? '<p class="small" style="margin:6px 0 0">Tap a name for their options, or tap two to swap. Drag a name onto another stand to move them (on a phone, press and hold first). Tap <b>＋ Open</b> to add someone, or <b>＋ Add</b> on a full stand.</p>' : '') +
+      (can2 ? '<p class="small" style="margin:6px 0 0">Tap a name for their options, or tap two to swap. Drag a name onto another stand to move them, or up to the stand lead to make them co-lead (on a phone, press and hold first). Tap <b>＋ Open</b> to add someone, or <b>＋ Add</b> on a full stand.</p>' : '') +
       (can3 ? '<button class="btn sm" id="baddtop" style="width:auto;margin-top:8px;border-radius:99px">+ Add stand</button>' : '') +
       (flash ? '<p style="color:#1e7e34;font-weight:bold;margin:8px 0 0">' + esc(flash) + '</p>' : '') + '<p class="err" id="bmsg"></p></div>';
     BOARD.rc = reachOf(r);
@@ -3273,8 +3273,18 @@
       (x.req ? '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#fffbeb;color:#92400e">Asked for <b>' + esc(x.req) + '</b>' + (x.reqNote ? ': ' + esc(x.reqNote) : '') +
         ' <span style="display:inline-flex;gap:4px;margin-left:4px"><button class="btn sm btq" data-a="1" style="width:auto;margin:0">Approve</button><button class="btn sm btq" data-a="0" style="width:auto;margin:0">Decline</button></span></div>' : '') +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (ph ? link(telLink(x.phone), 'Call') + link(telLink(x.phone, 'sms', hiText(x.name, me, ' with Edgewood Concessions Volunteers')), 'Text') : '') +
-        b('hand', 'Hand off') + (p.start ? b('time', 'Time') : '') + b('remove', 'Remove', true) + '</div>' +
+        b('hand', 'Hand off') + (p.start ? b('time', 'Time') : '') + (x.co && !p.lead ? '<button class="btn sm bcoset" data-on="0" style="width:auto;margin:0;background:#fff;color:#0b2545">End co-lead</button>' : !bCoNo(f, f.st.code) ? '<button class="btn sm bcoset" data-on="1" style="width:auto;margin:0;background:#fff;color:#0b2545">☆ Make co-lead</button>' : '') +
+        b('remove', 'Remove', true) + '</div>' +
       '<div class="small" style="color:#cbd5e1;margin-top:6px">Or move them below, or tap a second name to swap.</div>';
+  }
+  /** Dec 29 (Nick): co-lead on the stand card. They keep their own spot (☆ on their pill) and also show next to the
+   *  lead. Drop a name on the Stand Lead row once it has its lead (the lead stays), or tap the name and "Make co-lead". Same server op as the list's CO-LEAD pull-down (op colead: one per stand, adults only, emails right away). */
+  function bCoOf(st) { var c = null; st.positions.forEach(function (p) { if (!p.lead) p.people.forEach(function (x) { if (x.co) c = x; }); }); return c; }
+  function bCoPill(c) { return '<button class="bcogo" data-key="' + esc(c.key) + '" style="border:0;border-radius:99px;padding:6px 11px;margin:3px;font:inherit;cursor:pointer;background:#F5B700;color:#0B1220">☆ ' + esc(c.name) + ' (co-lead)</button>'; }
+  /** Why this person can't be the co-lead of that stand; '' = they can. */
+  function bCoNo(f, code) {
+    var n = String(f.x.name).split(' ')[0];
+    return f.st.code !== code ? 'Move ' + n + ' to ' + bName(code) + ' first, then make them co-lead' : f.p.lead ? n + ' is the stand lead already' : f.x.minor ? n + ' is under 18. A co-lead has to be an adult' : f.x.co ? n + ' is the co-lead already' : '';
   }
   /** Opens the roster's Hand off / Time / Remove / Add panel right under the stand, on this screen. Back closes it. */
   function bAct(op, key, name, task, code) {
@@ -3312,6 +3322,15 @@
       return BOARD.picked.some(function (k) { return k.key === me.key; }) ? BOARD.picked.slice() : [me];
     },
     target: function (D, el) {
+      var cz = el.closest('[data-bco]');
+      var cc = cz && cz.getAttribute('data-bco'), cf = cz && bFind(D.list[0].key), lp = el.closest('.bpk');
+      if (cz && cf && cf.p.lead && cf.st.code === cc) return null;   // the lead, on their own row
+      if (cz && !(lp && D.list.length === 1 && cf && cf.st.code !== cc)) {   // Dec 29: the Stand Lead row = co-lead (someone from another stand, dropped on the lead's name, still swaps)
+        var cs = bStands().filter(function (s) { return s.code === cc; })[0], was = cs && bCoOf(cs);
+        if (!cf || !cs) return null;
+        var no = D.list.length > 1 ? 'Drag one person at a time to make a co-lead' : bCoNo(cf, cc);
+        return { el: cz, co: cc, no: no, label: no || '☆ Make ' + String(cf.x.name).split(' ')[0] + ' co-lead' + (was ? ' (instead of ' + String(was.name).split(' ')[0] + ')' : '') };
+      }
       var chip = el.closest('.bpk');
       if (chip && D.list.length === 1) {
         var o = bHit(chip.getAttribute('data-key'));
@@ -3331,6 +3350,8 @@
     drop: function (D, T) {
       var y = window.scrollY;
       BOARD.ofArm = null; BOARD.rsArm = null; BOARD.olArm = null; BOARD.ovLead = false; BOARD.reason = '';
+      if (T.no) { var nt = bToast(esc(T.no) + '.', 'err'); nt._h = setTimeout(function () { if (nt.parentNode) nt.remove(); }, 5000); return; }
+      if (T.co) return bQueue({ kind: 'co', A: D.list[0], code: T.co, on: true });
       if (T.swap) return bQueue({ kind: 'swap', A: D.list[0], B: T.swap });   // Dec 19 (Nick): saved in the background, no bottom box
       bQueue({ kind: 'move', list: D.list.slice(), dest: T.v });
     }
@@ -3491,8 +3512,8 @@
     var B = BOARD; if (!B) return;
     job.overfill = !!job.overfill; job.ovLead = !!job.ovLead; job.reason = job.reason || '';
     var code = job.kind === 'move' ? job.dest.split('\u0001')[0] : '', task = job.kind === 'move' ? job.dest.split('\u0001')[1] : '';
-    job.code = code; job.task = task;
-    if (job.kind === 'move') bLocalMove(B.r, job.list.map(function (k) { return k.key; }), code, task); else bLocalSwap(B.r, job.A, job.B);
+    if (job.kind !== 'co') job.code = code; job.task = task;
+    if (job.kind === 'co') bLocalCo(B.r, job.A.key, job.on); else if (job.kind === 'move') bLocalMove(B.r, job.list.map(function (k) { return k.key; }), code, task); else bLocalSwap(B.r, job.A, job.B);
     B.picked = []; B.dest = ''; B.ofArm = B.rsArm = B.olArm = null; B.ovLead = false; B.flash = '';
     var y = window.scrollY; bDraw(''); window.scrollTo(0, y);
     (B.q = B.q || []).push(job); bQSave(B); bQueueRun(B);
@@ -3512,7 +3533,7 @@
   function bQSave(B) {
     var pk = function (x) { return { key: x.key, name: x.name, phone: x.phone, code: x.code }; };
     var all = (B.cur ? [B.cur] : []).concat(B.q || []).map(function (j) {
-      return { kind: j.kind, list: j.list ? j.list.slice(j.done || 0).map(pk) : null, dest: j.dest, A: j.A ? pk(j.A) : null, B: j.B ? pk(j.B) : null, overfill: j.overfill, reason: j.reason };
+      return { kind: j.kind, list: j.list ? j.list.slice(j.done || 0).map(pk) : null, dest: j.dest, code: j.kind === 'co' ? j.code : undefined, on: j.on, A: j.A ? pk(j.A) : null, B: j.B ? pk(j.B) : null, overfill: j.overfill, reason: j.reason };
     });
     try { if (all.length) localStorage.setItem(bQKey(B.r.src, B.r.date), JSON.stringify({ at: Date.now(), map: B.keyMap || {}, jobs: all })); else localStorage.removeItem(bQKey(B.r.src, B.r.date)); } catch (e) {}
   }
@@ -3520,7 +3541,7 @@
   /** A fresh copy of the game, with the changes still waiting drawn on top. */
   function bQReapply(B) {
     (B.cur ? [B.cur] : []).concat(B.q || []).forEach(function (j) {
-      if (j.kind === 'move') bLocalMove(B.r, j.list.slice(j.done || 0).map(function (k) { return bKey(B, k.key); }), j.dest.split('\u0001')[0], j.dest.split('\u0001')[1]);
+      if (j.kind === 'co') bLocalCo(B.r, bKey(B, j.A.key), j.on); else if (j.kind === 'move') bLocalMove(B.r, j.list.slice(j.done || 0).map(function (k) { return bKey(B, k.key); }), j.dest.split('\u0001')[0], j.dest.split('\u0001')[1]);
       else bLocalSwap(B.r, { key: bKey(B, j.A.key) }, { key: bKey(B, j.B.key) });
     });
   }
@@ -3533,6 +3554,7 @@
     var m = d.map || {}, fix = function (key) { var n = 0; while (m[key] && n++ < 50) key = m[key]; return key; };
     var jobs = d.jobs.map(function (j) {
       if (j.kind === 'move') { j.list = (j.list || []).filter(function (x) { x.key = fix(x.key); return bHas(B.r, x.key); }); return j.list.length ? j : null; }
+      if (j.kind === 'co') { j.A.key = fix(j.A.key); var cf = null; B.r.stands.forEach(function (st) { st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.key === j.A.key) cf = x; }); }); }); return cf && !!cf.co !== !!j.on ? j : null; }
       j.A.key = fix(j.A.key); j.B.key = fix(j.B.key); return bHas(B.r, j.A.key) && bHas(B.r, j.B.key) ? j : null;
     }).filter(Boolean);
     if (!jobs.length) { try { localStorage.removeItem(k); } catch (e) {} return; }
@@ -3544,7 +3566,7 @@
   function bQueueRun(B) {
     if (B.qBusy) return;
     var job = B.q.shift();
-    if (!job) { B.cur = null; bQSave(B); bToast('✓ Saved. Emails wait until you tap <b>Done moving, send emails</b>.', 'ok'); B.flash = ''; if (BOARD === B) bRefreshBg(B); return; }
+    if (!job) { B.cur = null; bQSave(B); bToast(B.qMv ? '✓ Saved. Emails about moves wait until you tap <b>Done moving, send emails</b>.' : '✓ Saved. ' + esc(B.coMsg || ''), 'ok'); B.qMv = false; B.coMsg = ''; B.flash = ''; if (BOARD === B) bRefreshBg(B); return; }
     B.qBusy = true; B.cur = job; bToast('Saving… <span style="opacity:.8">(' + (B.q.length + 1) + ' change' + (B.q.length ? 's' : '') + ')</span>');
     var r = B.r;
     var fail = function (e, rest) {
@@ -3568,6 +3590,15 @@
         bToast(''); bQueue(j);
       };
     };
+    if (job.kind === 'co') {
+      var ck = bKey(B, job.A.key);
+      call('adminHubDo', adminReq({ op: 'colead', key: ck, target: job.on ? ck : '' })).then(function () {
+        B.coMsg = job.A.name + (job.on ? ' is co-lead for ' : ' is no longer co-lead for ') + bName(job.code) + '.';
+        B.qBusy = false; B.cur = null; bQSave(B); bQueueRun(B);
+      }).catch(function (e) { fail(e); });
+      return;
+    }
+    B.qMv = true;
     if (job.kind === 'swap') {
       call('adminHubDo', adminReq({ op: 'swap', key: bKey(B, job.A.key), key2: bKey(B, job.B.key), hold: true, reason: job.reason, ovLead: true })).then(function (res) {
         var a0 = bKey(B, job.A.key), b0 = bKey(B, job.B.key); bRekey(B, a0, res && res.key); bRekey(B, b0, res && res.key2);
@@ -3595,12 +3626,15 @@
     r.stands.forEach(function (st) { st.positions.forEach(function (p) { p.people = p.people.filter(function (x) { if (keys.indexOf(x.key) >= 0 && p !== dst) { moved.push(x); return false; } return true; }); }); });
     moved.forEach(function (x) { x.co = false; dst.people.push(x); if (!(r.held || []).some(function (h) { return h.name === x.name; })) (r.held = r.held || []).push({ name: x.name, kind: 'move' }); });
   }
+  function bLocalCo(r, key, on) {
+    r.stands.forEach(function (st) { var all = [], me = null; st.positions.forEach(function (p) { p.people.forEach(function (x) { all.push(x); if (x.key === key) me = x; }); }); if (me) { all.forEach(function (x) { x.co = false; }); me.co = !!on; } });
+  }
   function bLocalSwap(r, A, B) {
     var pa = null, pb = null, xa = null, xb = null;
     r.stands.forEach(function (st) { st.positions.forEach(function (p) { p.people.forEach(function (x, i) { if (x.key === A.key) { pa = p; xa = i; } if (x.key === B.key) { pb = p; xb = i; } }); }); });
     if (!pa || !pb) return;
     var a = pa.people[xa], b = pb.people[xb]; pa.people[xa] = b; pb.people[xb] = a;
-    [a, b].forEach(function (x) { if (!(r.held || []).some(function (h) { return h.name === x.name; })) (r.held = r.held || []).push({ name: x.name, kind: 'move' }); });
+    [a, b].forEach(function (x) { x.co = false; if (!(r.held || []).some(function (h) { return h.name === x.name; })) (r.held = r.held || []).push({ name: x.name, kind: 'move' }); });
   }
   function bSms(nums, body, btn) {
     body = window.hubStandName ? window.hubStandName(body) : body;
@@ -3665,6 +3699,13 @@
     on('.bact', 'click', function () {
       var k = BOARD.picked[0], f = k && bFind(k.key); if (!f) return;
       bAct(this.getAttribute('data-op'), f.x.key, f.x.name, f.p.task, f.st.code);
+    });
+    on('.bcoset', 'click', function () {
+      var k = BOARD.picked[0], f = k && bFind(k.key); if (!f) return;
+      bQueue({ kind: 'co', A: k, code: f.st.code, on: this.getAttribute('data-on') === '1' });
+    });
+    on('.bcogo', 'click', function () {   // the co-lead's name: same as tapping their pill
+      var key = this.getAttribute('data-key'); Array.prototype.some.call(document.querySelectorAll('.bpk'), function (c) { if (c.getAttribute('data-key') === key) { c.click(); return true; } });
     });
     on('.btq', 'click', function () {   // time request: approve, or two taps to decline
       var b = this, yes = b.getAttribute('data-a') === '1', k = BOARD.picked[0]; if (!k) return;
@@ -4217,6 +4258,7 @@
     if (overrides) html += '<input id="arsn" placeholder="Paperwork reason (only if their paperwork is missing; logged)" style="display:none">';
     if (op === 'remove') html += '<label class="small" style="display:flex;align-items:center;gap:6px;margin:6px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin:0;flex:none" id="alate"> Count as a late drop (otherwise excused)</label>';
     html += '<input id="anote" placeholder="Note (optional, goes in the log' + (op === 'remove' ? ' and their email' : '') + ')">' +
+      (multi ? '<p class="small" id="aowarn" style="display:none;margin:6px 0 0;font-weight:bold;color:#b45309"></p>' : '') +
       '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary sm" id="ago">' + esc({ remove: 'Remove', move: 'Move', hand: 'Hand off', add: 'Add' }[op]) + '</button><button class="btn sm" id="ano">Cancel</button></div>' +
       '<p class="err" id="amsg"></p><p class="small muted">Stamped "Admin – ' + esc((adminSess() || {}).name || 'you') + '", logged, and emailed to the people affected.</p></div>';
     box.innerHTML = html; box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -4242,7 +4284,16 @@
         $('apick').innerHTML = picks.length ? 'Adding: ' + picks.map(function (q, i) { return '<span style="display:inline-flex;align-items:center;gap:2px;border:1px solid #c7d2fe;background:#fff;border-radius:12px;padding:2px 4px 2px 8px;margin:2px">' + esc(q.label) + ' <button class="aunpick" data-i="' + i + '" style="border:0;background:none;cursor:pointer;font-size:15px;padding:0 4px" aria-label="Remove">×</button></span>'; }).join('') +
           (posN && picks.length > openN ? ' <span class="err">' + picks.length + ' picked, ' + openN + ' open</span>' : '') : '';
         Array.prototype.forEach.call(box.querySelectorAll('.aunpick'), function (u) { u.onclick = function () { picks.splice(+u.getAttribute('data-i'), 1); drawPicks(); }; });
+        overWarn();
       };
+      // Dec 29 (Nick): no second "Yes, overfill" tap. The Add button itself warns when the picks don't fit, and adds them.
+      var overWarn = function () {
+        var n = posN ? Math.max(picks.length, 1) - openN : 0, on = multi && n > 0, w = $('aowarn'), g = $('ago');
+        if (w) { w.style.display = on ? '' : 'none'; w.textContent = openN ? 'Only ' + openN + ' open here. Adding ' + picks.length + ' overfills it by ' + n + '.' : 'This spot is full. Anyone you add goes over the count.'; }
+        g.textContent = on ? 'Add and overfill' + (picks.length ? ' by ' + n : '') : 'Add';
+        g.style.background = on ? '#b45309' : ''; g.style.borderColor = on ? '#b45309' : ''; g.style.color = on ? '#fff' : '';
+      };
+      if (multi) overWarn();
       $('aq').addEventListener('keydown', function (e) { if (e.key === 'Enter') search(); });
       $('aq').addEventListener('change', search);
     }
@@ -4290,8 +4341,8 @@
         var next = function () {
           if (i >= picks.length) {
             if (!fails.length) return gameDone(done.join(' '));
-            picks = fails.map(function (f) { return f.p; }); drawPicks(); homeC(true);
-            b.disabled = false; b.textContent = 'Add';
+            openN = Math.max(0, openN - done.length);   // the ones just added took these spots
+            picks = fails.map(function (f) { return f.p; }); b.disabled = false; drawPicks(); homeC(true);
             $('amsg').innerHTML = (done.length ? '<span style="color:#1e7e34">' + esc(done.join(' ')) + '</span><br>' : '') + fails.map(function (f) { return esc(f.p.label + ': ' + f.e); }).join('<br>');
             if (fails.some(function (f) { return /Type a reason/.test(f.e); }) && $('arsn')) { $('arsn').style.display = ''; $('arsn').focus(); }
             var fulls = fails.filter(function (f) { return OVERFILL_RE.test(f.e); });   // Dec 16: full position -> ask to overfill
@@ -4301,6 +4352,7 @@
             return;
           }
           var q = picks[i++], bq = Object.assign({}, body, { pid: q.pid });
+          if (posN && done.length >= openN) bq.overfill = true;   // Dec 29: the button already said so; anyone who still fits is added normally
           b.textContent = 'Adding ' + i + ' of ' + picks.length + '…';
           call('adminHubDo', adminReq(bq)).then(function (r) { done.push(r.text); next(); })
             .catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); fails.push({ p: q, e: e.message }); next(); });
