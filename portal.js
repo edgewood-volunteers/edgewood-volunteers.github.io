@@ -3090,6 +3090,7 @@
       ROSTER = r;   // Hand off / Time / Remove / Add use the roster's panels
       BOARD.flash = flash || ''; bDraw(flash);
       if (!old) bQLeftover(BOARD);
+      if (state.sevOpen) { var sv = state.sevOpen; state.sevOpen = ''; setTimeout(function () { bSevOpen(sv); var c = document.getElementById('bactc'); if (c) c.scrollIntoView({ block: 'center' }); }, 0); }
       if (state.keepY != null) { var ky = state.keepY; state.keepY = null; setTimeout(function () { window.scrollTo(0, ky); }, 0); }
     }).catch(adminFail);
   }
@@ -3136,8 +3137,9 @@
     o += '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><h2 style="margin:0;flex:1">' + esc(st.code) + '</h2><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' +
       (sn ? '<a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '">Text (' + sn + ')</a>' : '') +
       (can2 ? '<button class="btn sm bsplit" data-code="' + esc(st.code) + '">' + ((st.spots || []).length ? 'Edit split' : 'Split') + '</button>' : '') +
+      (can3 && (st.spots || []).length > 1 ? '<button class="btn sm bsev" data-code="' + esc(st.code) + '">Make separate stands</button>' : '') +
       (can3 ? '<button class="btn sm bren" data-code="' + esc(st.code) + '">Rename</button><button class="btn sm brem" data-code="' + esc(st.code) + '" style="color:#b91c1c">Remove</button>' : '') + '</span></div>' +
-      '<div class="small muted">' + f + ' of ' + q + ' filled' + (can2 ? ' · tap or drag names to move them' : '') + (posOver(st.positions) ? ' ' + overTag(posOver(st.positions)) : '') + '</div>';
+      '<div class="small muted">' + f + ' of ' + q + ' filled' + (can2 ? ' · tap or drag names to move them' : '') + (posOver(st.positions) ? ' ' + overTag(posOver(st.positions)) : '') + '</div>' + bSevLine(st, can3);
     ['L', 'P', 'N'].forEach(function (t) {
       if (!cap[t] && !ppl[t].length) return;
       var over = posOver(st.positions.filter(function (p) { return bType(p) === t; })), op = '', best = bBestPos(st, t);
@@ -3153,6 +3155,69 @@
     });
     if (wait.length) o += '<div class="small muted" style="margin-top:6px">Waitlist: ' + esc(wait.join(', ')) + '</div>';
     return o + '</div>';
+  }
+  /** Dec 29 (83): under a stand's header: where a split stand's people are, or "Separated from 2W · Undo". */
+  function bSevLine(st, can3) {
+    var o = '';
+    if ((st.spots || []).length > 1) {
+      var n = {}, none = 0; st.positions.forEach(function (p) { p.people.forEach(function (x) { if (x.spot) n[x.spot] = (n[x.spot] || 0) + 1; else none++; }); });
+      o += '<div class="small" style="margin-top:4px;color:#0369a1"><b>Split into</b> ' + st.spots.map(function (t) { return esc(t) + ' <b>' + (n[t] || 0) + '</b>'; }).join(' · ') + (none ? ' · no location yet <b>' + none + '</b>' : '') + '</div>';
+    }
+    if (st.sev && bStands().some(function (s) { return s.code === st.sev.from; })) o += '<div class="small" style="margin-top:4px;color:#0369a1">Separated from ' + esc(bName(st.sev.from)) + '.' + (can3 ? ' <button class="btn sm bsevundo" data-code="' + esc(st.code) + '" style="width:auto;margin:0 0 0 4px">Undo: put them back together</button>' : '') + ' <span class="bsevmsg"></span></div>';
+    return o;
+  }
+  /** Dec 29 (Nick): "an option for an admin to sever a split and make 2 independent stands". One location becomes its own stand with
+   *  its own lead and time sheet (adminSeparate, 83). A second lead is required. The co-lead placed there becomes the lead by itself;
+   *  otherwise the admin names one. Opens under the stand; Back closes it. */
+  function bSevOpen(code) {
+    var y = window.scrollY, had = BOARD.pickSheet, st = bStands().filter(function (s) { return s.code === code; })[0]; if (!st) return;
+    if (bQBusy(BOARD)) return bErr(new Error('Still saving your last change. Try again in a few seconds.'));
+    if (BOARD.actClose) { had = BOARD.actClose; }
+    BOARD.pickSheet = BOARD.actClose = null; BOARD.picked = []; BOARD.dest = ''; if (had) window.__hubSheet = null;
+    bDraw(); window.scrollTo(0, y);
+    var card = document.getElementById('bst-' + code); if (!card) return;
+    var all = []; st.positions.forEach(function (p) { p.people.forEach(function (x) { all.push({ key: x.key, name: x.name, phone: x.phone, minor: x.minor, co: x.co, lead: p.lead, spot: x.spot || '' }); }); });
+    var leads = all.filter(function (x) { return x.lead; }), nm = bName(code), fn = function (x) { return x.name; };
+    // the first stand has to keep a lead, so the location where its only lead works is never the one that leaves
+    var locs = st.spots.filter(function (t) { return !leads.length || leads.some(function (x) { return x.spot !== t; }); });
+    var S = { spot: locs.filter(function (t) { return all.some(function (x) { return x.co && !x.lead && x.spot === t; }); })[0] || locs.filter(function (t) { return t !== nm; })[0] || locs[0], lead: '' };
+    card.insertAdjacentHTML('afterend', '<div class="card" id="bactc" style="border:2px solid #0284c7"></div>');
+    var box = document.getElementById('bactc'), close = function () { var c = document.getElementById('bactc'); if (c) c.remove(); BOARD.actClose = null; };
+    BOARD.actClose = close; sheetOpen(close);
+    var draw = function () {
+      var here = all.filter(function (x) { return x.spot === S.spot; }), left = st.spots.filter(function (t) { return t !== S.spot; });
+      var auto = here.filter(function (x) { return x.lead; })[0] || here.filter(function (x) { return x.co && !x.minor; })[0];
+      var can = all.filter(function (x) { return !x.minor && (!x.lead || leads.length > 1); }).sort(function (a, b) { return (b.spot === S.spot) - (a.spot === S.spot); });
+      var L = auto || can.filter(function (x) { return x.key === S.lead; })[0] || null;
+      var go = here.concat(L && here.indexOf(L) < 0 ? [L] : []), stay = all.filter(function (x) { return go.indexOf(x) < 0; }), none = stay.filter(function (x) { return !x.spot; });
+      if (S.name == null || S.nameFor !== S.spot) { S.name = S.spot.slice(0, 24); S.nameFor = S.spot; S.keep = left.length === 1 ? left[0].slice(0, 24) : nm; }
+      var blk = 'border:1px solid #bae6fd;background:#f0f9ff;color:#1f2937;border-radius:10px;padding:8px 10px;margin-top:8px', inp = 'width:100%;box-sizing:border-box;margin:2px 0 6px;font-size:16px';
+      box.innerHTML = '<b>Make ' + esc(nm) + ' into separate stands</b><div class="small muted">Only do this when the second stand has its own lead. Each stand gets its own time sheet.</div>' +
+        (locs.length > 1 ? '<label class="small" style="display:block;margin-top:8px">Which location becomes its own stand?<select id="sevspot" style="' + inp + '">' + locs.map(function (t) { return '<option' + (t === S.spot ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' : '') +
+        '<div class="sevblk" style="' + blk + '"><b>New stand</b><label class="small" style="display:block;margin-top:4px">Name<input id="sevname" maxlength="24" value="' + esc(S.name) + '" style="' + inp + '"></label>' +
+          (auto ? '<div>Lead: <b>' + esc(auto.name) + '</b>' + (auto.lead ? '' : ' <span class="small">(co-lead now, becomes the lead)</span>') + '</div>'
+            : '<label class="small" style="display:block">Lead (required)<select id="sevlead" style="' + inp + '"><option value="">Pick the lead…</option>' + can.map(function (x) { return '<option value="' + esc(x.key) + '"' + (L === x ? ' selected' : '') + '>' + esc(x.name) + (x.co ? ' (co-lead)' : '') + (x.spot === S.spot ? '' : ' · ' + (x.spot ? 'now at ' + esc(x.spot) : 'no location yet')) + '</option>'; }).join('') + '</select></label>') +
+          '<div class="small" style="margin-top:4px">' + go.length + ' ' + (go.length === 1 ? 'person' : 'people') + ': ' + esc(go.map(fn).join(', ') || 'nobody yet') + '</div></div>' +
+        '<div class="sevblk" style="' + blk + '"><b>Stays as it is</b><label class="small" style="display:block;margin-top:4px">Name<input id="sevkeep" maxlength="24" value="' + esc(S.keep) + '" style="' + inp + '"></label>' +
+          '<div>Lead: <b>' + esc(stay.filter(function (x) { return x.lead; }).map(fn).join(', ') || 'none yet') + '</b></div><div class="small" style="margin-top:4px">' + stay.length + ' ' + (stay.length === 1 ? 'person' : 'people') + ': ' + esc(stay.map(fn).join(', ') || 'nobody') + '</div>' +
+          (none.length ? '<div class="small" style="margin-top:4px;color:#b45309">' + none.length + ' with no location yet ' + (none.length === 1 ? 'stays' : 'stay') + ' here. You can drag ' + (none.length === 1 ? 'them' : 'anyone') + ' across afterward.</div>' : '') + '</div>' +
+        '<button class="btn primary" id="sevgo" style="width:100%;margin-top:10px"' + (L ? '' : ' disabled') + '>' + (L ? 'Make 2 stands' : 'Pick a lead first') + '</button><button class="btn" id="sevx" style="width:100%">Cancel</button>' +
+        '<p class="small" id="sevmsg" style="margin:4px 0 0">You can undo this until time is logged. Emails wait until you tap Done moving, send emails.</p>';
+      var grab = function () { S.name = document.getElementById('sevname').value; S.keep = document.getElementById('sevkeep').value; };
+      var sp = document.getElementById('sevspot'); if (sp) sp.onchange = function () { grab(); S.spot = sp.value; S.lead = ''; draw(); };
+      var ls = document.getElementById('sevlead'); if (ls) ls.onchange = function () { grab(); S.lead = ls.value; draw(); };
+      document.getElementById('sevx').onclick = function () { sheetDone(close); close(); };
+      document.getElementById('sevgo').onclick = function () {
+        grab(); var b = this, B = BOARD; if (!L) return;
+        Array.prototype.forEach.call(box.querySelectorAll('input,select,button'), function (e) { e.disabled = true; }); b.textContent = 'Saving a backup and separating… (up to a minute)';
+        call('adminSeparate', adminReq({ src: B.r.src, date: B.r.date, code: code, spot: S.spot, name: S.name, keep: S.keep, lead: L.key })).then(function (x) {
+          go.forEach(function (p) { B.moved.push({ name: p.name, phone: bPhone(p.phone), to: S.name.trim() }); }); B.textedMoved = false; homeC(true);
+          if (BOARD !== B || state.page !== 'Portal admin stand board') return;
+          state.keepY = window.scrollY; sheetDone(close); close(); adminBoard(B.r.src, B.r.date, x.text);
+        }).catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); if (!document.getElementById('sevgo')) return; draw(); var m = document.getElementById('sevmsg'); m.className = 'err'; m.textContent = e.message; });
+      };
+    };
+    draw(); box.scrollIntoView({ block: 'nearest' });
   }
   /** Places someone could go, each with its open count. v = "code\u0001task". Dec 18 (Candy): any position of any type
    *  (a Permit person into a Non-permit spot, a whole crew into an all-permit grab and go); type t is listed first.
@@ -3720,6 +3785,20 @@
     });
     on('.bopen', 'keydown', function (e) { if (e.key === 'Enter') this.click(); });
     on('.bsplit', 'click', function () { state.rosterJump = this.getAttribute('data-code'); adminRoster(r.src, r.date); });   // Split lives on the list for now
+    on('.bsev', 'click', function () { bSevOpen(this.getAttribute('data-code')); });
+    on('.bsevundo', 'click', function () {
+      var b = this, B = BOARD, code = b.getAttribute('data-code'), m = b.parentNode.querySelector('.bsevmsg');
+      if (bQBusy(B)) { m.className = 'bsevmsg err'; m.textContent = 'Still saving your last change. Try again in a few seconds.'; return; }
+      twoTap(b, 'Tap again to put them back together', function () {
+        b.disabled = true; b.textContent = 'Putting them back… (up to a minute)';
+        call('adminSeparate', adminReq({ src: r.src, date: r.date, code: code, undo: true })).then(function (x) {
+          homeC(true); if (BOARD !== B || state.page !== 'Portal admin stand board') return;
+          var st = r.stands.filter(function (s) { return s.code === code; })[0], gone = {}; if (st) st.positions.forEach(function (p) { p.people.forEach(function (y) { gone[y.name] = 1; }); });
+          B.moved = B.moved.filter(function (y) { return !(gone[y.name] && y.to === bName(code)); });
+          state.keepY = window.scrollY; adminBoard(r.src, r.date, x.text);
+        }).catch(function (e) { if (/expired|sign in with google/i.test(e.message)) return adminFail(e); b.disabled = false; b.textContent = 'Undo: put them back together'; m.className = 'bsevmsg err'; m.textContent = e.message; });
+      });
+    });
     on('#brefresh', 'click', function (e) { e.preventDefault(); bReload(); });
     on('#baddtop', 'click', function () { var i = document.getElementById('baddn'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } });
     dragInstall();
@@ -4087,6 +4166,7 @@
         o += '<div class="card' + (st.canceled ? '' : ' rcard') + '" data-code="' + esc(st.code) + '"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + esc(st.code) + (st.canceled ? ' <span class="err">canceled' + (st.why ? ': ' + esc(st.why) : '') + '</span>' : '') +
           '<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + (!st.canceled && sn.length ? '<a class="btn sm rtxt" href="#" data-stand="' + esc(st.code) + '">Text this stand (' + sn.length + ')</a>' : '') +
           (!st.canceled && adminLevel() >= 2 ? '<button class="btn sm rsplit" data-code="' + esc(st.code) + '">' + ((st.spots || []).length ? 'Edit split' : 'Split') + '</button>' : '') +
+          (!st.canceled && adminLevel() >= 3 && (st.spots || []).length > 1 ? '<button class="btn sm rsev" data-code="' + esc(st.code) + '">Make separate stands</button>' : '') +
           (!st.canceled && adminLevel() >= 3 ? '<button class="btn sm rsren" data-code="' + esc(st.code) + '">Rename</button><button class="btn sm rsrem" data-code="' + esc(st.code) + '" style="color:#b91c1c">Remove</button>' : '') +
           (st.canceled && adminLevel() >= 3 ? '<button class="btn sm primary rsundo" data-code="' + esc(st.code) + '" style="width:auto">Undo: put it back</button>' : '') + '</span></h2>' +
           '<div class="rsbox" id="rsbox-' + esc(st.code) + '"></div>' +
@@ -4195,6 +4275,7 @@
         next();
       };
       on('.spbest', 'click', spBest);
+      on('.rsev', 'click', function () { state.sevOpen = this.getAttribute('data-code'); adminBoard(ROSTER.src, ROSTER.date); });   // Dec 29 (83): the panel lives on the game screen
       on('.rsplit', 'click', function () {
         var c = this.getAttribute('data-code'), st = r.stands.filter(function (x) { return x.code === c; })[0]; if (!st) return;
         rosterPanel();
