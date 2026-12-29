@@ -3143,6 +3143,11 @@
       var over = posOver(st.positions.filter(function (p) { return bType(p) === t; })), op = '', best = bBestPos(st, t);
       // Dec 19 (Nick): each Open pill is a drop spot for its own position; the row drops into the position of that type with the most room
       st.positions.forEach(function (p) { if (bType(p) !== t) return; for (var k = p.people.length; k < p.q; k++) op += '<span class="bopen" role="button" tabindex="0" title="Tap to add someone here" data-bdrop="1" data-code="' + esc(st.code) + '" data-task="' + esc(p.task) + '" style="display:inline-block;padding:5px 10px;margin:3px;border-radius:99px;border:1px dashed #cbd5e1;color:#6b7280;cursor:pointer">' + (can2 ? '＋ Open' : 'Open') + '</span>'; });
+      // Dec 29 (Nick): a full Permit / Non-permit row gets ＋ Add (same panel; the Hub asks before overfilling). Not for Stand Lead: a stand has one.
+      if (!op && can2 && t !== 'L') {
+        var tp = st.positions.filter(function (p) { return bType(p) === t; });
+        tp.forEach(function (p) { op += '<span class="bopen" role="button" tabindex="0" title="Full. Tap to add someone anyway" data-bdrop="1" data-code="' + esc(st.code) + '" data-task="' + esc(p.task) + '" style="display:inline-block;padding:5px 10px;margin:3px;border-radius:99px;border:1px dashed #cbd5e1;color:#6b7280;cursor:pointer">＋ Add' + (tp.length > 1 ? ' · ' + esc(p.time) : '') + '</span>'; });
+      }
       o += '<div class="small" style="margin-top:8px;font-weight:bold;color:#6b7280;text-transform:uppercase">' + bTy(t) + (over ? ' <span style="background:#fee2e2;color:#b91c1c;border-radius:99px;padding:1px 7px;text-transform:none">+' + over + ' over</span>' : '') + '</div>' +
         '<div' + (best ? ' data-bdrop="1" data-code="' + esc(st.code) + '" data-task="' + esc(best.task) + '" style="border-radius:12px;min-height:34px"' : '') + '>' + ppl[t].join('') + op + '</div>';
     });
@@ -3186,7 +3191,7 @@
         (full ? fullTag() : '') + (gOver ? overTag(gOver) : '') + sel + (state.canManage ? '<button class="btn sm" id="bedit" style="width:auto;margin:0">Edit stands and times</button>' : '') + '</div>' +
       '<div style="margin-top:6px">' + fp('Stand leads', cats.L) + fp('Permit', cats.P) + fp('Non-permit', cats.N) + '</div>' +
       '<p class="small muted" style="margin:6px 0 0">' + sts.length + ' stand' + (sts.length === 1 ? '' : 's') + ' · ' + (gOver ? f + ' signed up for ' + q + ' spots' + (q > f - gOver ? ', ' + (q - f + gOver) + ' still open' : '') : f + ' of ' + q + ' filled') + ' · <a href="#" id="brefresh">Refresh</a> · <a href="#" id="blist">Show as a list</a></p>' +
-      (can2 ? '<p class="small" style="margin:6px 0 0">Tap a name for their options, or tap two to swap. Drag a name onto another stand to move them (on a phone, press and hold first). Tap <b>＋ Open</b> to add someone.</p>' : '') +
+      (can2 ? '<p class="small" style="margin:6px 0 0">Tap a name for their options, or tap two to swap. Drag a name onto another stand to move them (on a phone, press and hold first). Tap <b>＋ Open</b> to add someone, or <b>＋ Add</b> on a full stand.</p>' : '') +
       (can3 ? '<button class="btn sm" id="baddtop" style="width:auto;margin-top:8px;border-radius:99px">+ Add stand</button>' : '') +
       (flash ? '<p style="color:#1e7e34;font-weight:bold;margin:8px 0 0">' + esc(flash) + '</p>' : '') + '<p class="err" id="bmsg"></p></div>';
     BOARD.rc = reachOf(r);
