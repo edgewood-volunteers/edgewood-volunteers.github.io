@@ -1427,7 +1427,7 @@
     var p0 = qs.get('p'), r0 = qs.get('hub'), s0 = qs.get('su'), d0 = qs.get('d') || '';
       state.admin = true;
       if (p0) return adminView(p0);
-      var t0 = qs.get('tool'), T0 = { home: adminToolsHome, review: toolReview, family: toolFamily, cancel: toolCancel, sheets: toolSheets, logs: toolLogs, noshows: toolNoShows, walkin: toolWalkIn, offhours: function () { toolOffHours(); }, health: toolHealth, perms: toolPerms, glance: toolGlance, stats: function () { toolStats(0); }, top: function () { toolTop(0, qs.get('by') === 'events' ? 'events' : 'hours'); } };
+      var t0 = qs.get('tool'), T0 = { home: adminToolsHome, review: toolReview, family: toolFamily, cancel: toolCancel, sheets: toolSheets, logs: toolLogs, noshows: toolNoShows, walkin: toolWalkIn, offhours: function () { toolOffHours(); }, health: toolHealth, perms: toolPerms, glance: toolGlance, stats: function () { toolStats(0); }, top: function () { toolTop(0, qs.get('by') === 'events' ? 'events' : 'hours', false, (qs.get('type') || '').split(',').filter(String)); } };
       if (t0 && T0[t0]) return T0[t0]();
       if (qs.get('ms')) { state.canManage = adminLevel() >= 3; return adminManage(qs.get('ev') || '', d0); }
       if (qs.get('board') && d0) return adminBoard(qs.get('board'), d0);   // Dec 18 (81): Stand board
@@ -2541,16 +2541,35 @@
     }).catch(adminFail);
   }
   // ---------- admin: top volunteers (Dec 7, Nick): who has worked the most, by approved hours and by number of events
-  function toolTop(days, by, all) {
-    by = by === 'events' ? 'events' : 'hours';
-    adminUrl({ tool: 'top', by: by === 'events' ? 'events' : '' }); state.page = 'Portal admin top'; var tc = state.topCache, hit = tc && tc.days === days && Date.now() - tc.at < 120000;   // sort / show all redraw from the last answer
+  // Dec 29 (Nick): game type buttons, pick one or several (types = [] means all games). Added up here from each person's per-type numbers.
+  function toolTop(days, by, all, types) {
+    by = by === 'events' ? 'events' : 'hours'; types = types || [];
+    adminUrl({ tool: 'top', by: by === 'events' ? 'events' : '', type: types.join(',') }); state.page = 'Portal admin top'; var tc = state.topCache, hit = tc && tc.days === days && Date.now() - tc.at < 120000;   // sort / show all redraw from the last answer
     if (!hit) spinner('Adding up hours…');
     (hit ? Promise.resolve(tc.r) : call('adminTopVolunteers', adminReq({ days: days }))).then(function (r) {
       adminLevelSet(r); if (!hit) state.topCache = { days: days, at: Date.now(), r: r };
       var fmtH = function (n) { return (Math.round(n * 10) / 10).toLocaleString(); };
       var chips = [[0, 'All time'], [-1, 'This school year'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']].map(function (c) { return '<button class="btn sm tvd' + (c[0] === r.days ? ' primary' : '') + '" data-d="' + c[0] + '">' + c[1] + '</button>'; }).join('');
       var sorts = [['hours', 'By hours'], ['events', 'By events']].map(function (c) { return '<button class="btn sm tvb' + (c[0] === by ? ' primary' : '') + '" data-b="' + c[0] + '">' + c[1] + '</button>'; }).join('');
-      var list = r.people.slice();
+      var have = r.types || [], keep = function (t) { return types.indexOf(t) >= 0; };
+      types = have.map(function (t) { return t.name; }).filter(keep);   // drops anything unknown (an old link), keeps the button order
+      if (types.length === have.length) types = [];   // every type picked = all games
+      var mdy = function (iso) { var m = iso.split('-'); return +m[1] + '/' + +m[2] + '/' + m[0]; };
+      var list = r.people.slice(), tot = r.totals, lastGame = r.lastGame;
+      if (types.length) {
+        list = list.map(function (p) {
+          var o = { name: p.name, linked: p.linked, hours: 0, events: 0, last: '' }, any = false;
+          types.forEach(function (t) { var q = p.types[t]; if (!q) return; any = true; o.hours += q.h; o.events += q.e; if (q.last > o.last) o.last = q.last; });
+          o.hours = Math.round(o.hours * 100) / 100; if (o.last) o.last = mdy(o.last).replace(/\/\d\d(\d\d)$/, '/$1');
+          return any ? o : null;
+        }).filter(Boolean).sort(function (a, b) { return b.hours - a.hours || b.events - a.events || (a.name < b.name ? -1 : 1); });
+        tot = { people: list.length, hours: list.reduce(function (n, p) { return n + p.hours; }, 0), events: 0 }; lastGame = '';
+        have.forEach(function (t) { if (keep(t.name)) { tot.events += t.events; if (t.last > lastGame) lastGame = t.last; } });
+        if (lastGame) lastGame = mdy(lastGame);
+      }
+      var tbtn = function (t, lbl, sel) { return '<button class="btn sm tvt' + (sel ? ' primary' : '') + '" aria-pressed="' + sel + '" data-t="' + esc(t) + '">' + esc(lbl) + '</button>'; };
+      var typeRow = have.length > 1 ? '<div class="small muted" style="margin:8px 0 4px">Game type (pick one or more)</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px">' + tbtn('', 'All games', !types.length) +
+        have.map(function (t) { return tbtn(t.name, t.name === 'Basketball' ? 'Basketball (team not recorded)' : t.name, types.indexOf(t.name) >= 0); }).join('') + '</div>' : '';
       if (by === 'events') list.sort(function (a, b) { return b.events - a.events || b.hours - a.hours || (a.name < b.name ? -1 : 1); });
       var top = list[0] ? (by === 'events' ? list[0].events : list[0].hours) : 1, show = all ? list : list.slice(0, 25), rank = 0, prev = null;
       var rows = show.map(function (p, i) {
@@ -2565,18 +2584,19 @@
       var big = function (n, lbl) { return '<div style="flex:1;min-width:120px;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px"><div style="font-size:26px;font-weight:bold;line-height:1.1">' + n + '</div><div class="small"><b>' + lbl + '</b></div></div>'; };
       var rng = r.days === -1 ? 'This school year (since ' + esc(r.since) + ')' : r.days ? 'Games in the last ' + r.days + ' days (since ' + esc(r.since) + ')' : 'All games in the hours database';
       var o = adminBar() + '<div class="card wide"><div class="row"><button class="btn sm" id="tback">← Back</button><b>Top volunteers</b><span class="small muted">as of ' + esc(r.asOf) + '</span></div>' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + chips + '</div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">' + big(r.totals.people.toLocaleString(), 'volunteers worked') + big(fmtH(r.totals.hours), 'hours worked') + big(r.totals.events.toLocaleString(), 'events') + '</div>' +
-        '<p class="small muted" style="margin:8px 0 0">' + rng + '. Approved hours only: hours still waiting for approval and upcoming sign-ups don\'t count.' + (r.lastGame ? ' Latest game with approved hours: ' + esc(r.lastGame) + '.' : '') + ' Read only.</p></div>' +
-        '<div class="card wide"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>Who has worked the most</b><span style="display:flex;gap:6px">' + sorts + '</span></div>' +
-          (rows || '<p class="muted">No approved hours in this range.</p>') +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + chips + '</div>' + typeRow +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">' + big(tot.people.toLocaleString(), 'volunteers worked') + big(fmtH(tot.hours), 'hours worked') + big(tot.events.toLocaleString(), 'events') + '</div>' +
+        '<p class="small muted" style="margin:8px 0 0">' + rng + '. Approved hours only: hours still waiting for approval and upcoming sign-ups don\'t count.' + (lastGame ? ' Latest game with approved hours: ' + esc(lastGame) + '.' : '') + ' Read only.</p></div>' +
+        '<div class="card wide"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>Who has worked the most' + (types.length ? ': ' + esc(types.join(', ')) : '') + '</b><span style="display:flex;gap:6px">' + sorts + '</span></div>' +
+          (rows || '<p class="muted">No approved hours for these games.</p>') +
           (!all && list.length > 25 ? '<div style="margin-top:8px"><button class="btn sm" id="tvall">Show all ' + list.length + '</button></div>' : '') +
           '<p class="small muted" style="margin:6px 0 0">Events = games worked (each game counts once, even with two shifts). Hours include the stand lead admin credit.</p></div>';
       h(o + footer()); wireAdminBar();
       on('#tback', 'click', adminSearch);
-      on('.tvd', 'click', function () { toolTop(+this.getAttribute('data-d'), by); });
-      on('.tvb', 'click', function () { toolTop(r.days, this.getAttribute('data-b')); });
-      on('#tvall', 'click', function () { toolTop(r.days, by, true); });
+      on('.tvd', 'click', function () { toolTop(+this.getAttribute('data-d'), by, false, types); });
+      on('.tvt', 'click', function () { var t = this.getAttribute('data-t'); toolTop(r.days, by, all, !t ? [] : types.indexOf(t) >= 0 ? types.filter(function (x) { return x !== t; }) : types.concat(t)); });
+      on('.tvb', 'click', function () { toolTop(r.days, this.getAttribute('data-b'), all, types); });
+      on('#tvall', 'click', function () { toolTop(r.days, by, true, types); });
     }).catch(adminFail);
   }
   // ---------- admin: all Hub games at a glance (Nov 29): chairs / permit / non-permit fill, stands, lock toggle
